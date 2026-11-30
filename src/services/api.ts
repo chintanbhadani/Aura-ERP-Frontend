@@ -1690,8 +1690,15 @@ export const createCashQuickEntry = async (data: {
   return response.data;
 };
 
-export const deleteCashMovementEntry = async (id: string): Promise<any> => {
-  const response = await dataService.delete(`/reports/cash-book/entry/${id}`);
+export const deleteCashMovementEntry = async (id: string, permanent = false): Promise<any> => {
+  const response = await dataService.delete(`/reports/cash-book/entry/${id}`, {
+    params: { permanent: permanent ? 'true' : undefined }
+  });
+  return response.data;
+};
+
+export const restoreCashMovementEntry = async (id: string): Promise<any> => {
+  const response = await dataService.post(`/reports/cash-book/entry/${id}/restore`);
   return response.data;
 };
 

@@ -34,7 +34,9 @@ import {
   Boxes,
   Coins,
   Trash2,
-  Loader2
+  Loader2,
+  RotateCcw,
+  Ban
 } from 'lucide-react';
 import { 
   fetchCashBookReport, 
@@ -42,6 +44,7 @@ import {
   updateCashBookConfig, 
   createCashQuickEntry, 
   deleteCashMovementEntry,
+  restoreCashMovementEntry,
   fetchCompanies,
   fetchCustomers,
   fetchSuppliers,
@@ -377,12 +380,26 @@ const CashBookPageBase: React.FC = () => {
     try {
       setIsDeletingMovement(true);
       await deleteCashMovementEntry(deleteModalMovement.id);
-      successToast('Entry removed successfully');
+      successToast('Entry marked as CANCELLED');
       setDeleteModalMovement(null);
       loadReport();
     } catch (err: any) {
-      console.error('Failed to delete movement:', err);
-      errorToast(err.response?.data?.error || err.message || 'Failed to remove entry');
+      console.error('Failed to cancel movement:', err);
+      errorToast(err.response?.data?.error || err.message || 'Failed to cancel entry');
+    } finally {
+      setIsDeletingMovement(false);
+    }
+  };
+
+  const handleRestoreMovement = async (id: string) => {
+    try {
+      setIsDeletingMovement(true);
+      await restoreCashMovementEntry(id);
+      successToast('Entry restored successfully');
+      loadReport();
+    } catch (err: any) {
+      console.error('Failed to restore movement:', err);
+      errorToast(err.response?.data?.error || err.message || 'Failed to restore entry');
     } finally {
       setIsDeletingMovement(false);
     }
@@ -1226,48 +1243,78 @@ const CashBookPageBase: React.FC = () => {
                                   </span>
                                   {row.details?.expenses && row.details.expenses.length > 0 ? (
                                     <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
-                                      {row.details.expenses.map((e: any) => (
-                                        <div
-                                          key={e.id}
-                                          onClick={handleOpenExpenses}
-                                          className="p-2 rounded-xl bg-gray-50/90 hover:bg-rose-50/70 border border-gray-200/80 hover:border-rose-300 text-[11px] transition-all cursor-pointer group"
-                                          title="Click to view in Expenses"
-                                        >
-                                          <div className="flex justify-between font-bold text-gray-900">
-                                            <span className="truncate max-w-[120px] group-hover:text-rose-700 flex items-center gap-1">
-                                              <span>{e.description}</span>
-                                              <ExternalLink className="w-2.5 h-2.5 text-gray-400 group-hover:text-rose-600 opacity-60 group-hover:opacity-100 transition-opacity" />
-                                            </span>
-                                            <div className="flex items-center gap-1.5 flex-shrink-0">
-                                              <span>{formatCur(e.amount)}</span>
-                                              <button
-                                                type="button"
-                                                onClick={(ev) => {
-                                                  ev.stopPropagation();
-                                                  setDeleteModalMovement({
-                                                    id: e.id,
-                                                    amount: e.amount,
-                                                    displayTitle: e.description || 'Expense',
-                                                    displaySubtitle: e.notes || 'Operating Expense',
-                                                    displayBadge: e.paymentType || 'CASH',
-                                                    displayNote: e.notes,
-                                                  });
-                                                }}
-                                                className="p-0.5 rounded text-gray-400 hover:text-rose-600 hover:bg-rose-100/60 transition-colors"
-                                                title="Delete this expense"
-                                              >
-                                                <Trash2 className="w-3.5 h-3.5" />
-                                              </button>
+                                      {row.details.expenses.map((e: any) => {
+                                        const isCancelled = Boolean(e.isCancelled || (e.description || '').includes('[CANCELLED]') || (e.notes || '').includes('[CANCELLED]'));
+                                        const cleanDesc = (e.description || '').replace(/^\[CANCELLED\]\s*/i, '');
+                                        return (
+                                          <div
+                                            key={e.id}
+                                            onClick={handleOpenExpenses}
+                                            className={`p-2 rounded-xl text-[11px] transition-all cursor-pointer group ${
+                                              isCancelled
+                                                ? 'bg-rose-50/20 border border-dashed border-rose-200/80 text-gray-400 opacity-75'
+                                                : 'bg-gray-50/90 hover:bg-rose-50/70 border border-gray-200/80 hover:border-rose-300 text-gray-900'
+                                            }`}
+                                            title={isCancelled ? 'Cancelled operating expense' : 'Click to view in Expenses'}
+                                          >
+                                            <div className="flex justify-between font-bold">
+                                              <span className={`truncate max-w-[120px] flex items-center gap-1 ${isCancelled ? 'line-through text-gray-400' : 'group-hover:text-rose-700 text-gray-900'}`}>
+                                                <span>{cleanDesc}</span>
+                                                <ExternalLink className="w-2.5 h-2.5 text-gray-400 group-hover:text-rose-600 opacity-60 group-hover:opacity-100 transition-opacity" />
+                                              </span>
+                                              <div className="flex items-center gap-1.5 flex-shrink-0">
+                                                <span className={isCancelled ? 'line-through text-gray-400 font-mono text-xs' : 'font-mono text-xs text-gray-900'}>
+                                                  {formatCur(e.amount)}
+                                                </span>
+                                                {isCancelled ? (
+                                                  <button
+                                                    type="button"
+                                                    onClick={(ev) => {
+                                                      ev.stopPropagation();
+                                                      handleRestoreMovement(e.id);
+                                                    }}
+                                                    className="p-0.5 rounded text-emerald-600 hover:text-emerald-700 hover:bg-emerald-100/60 transition-colors"
+                                                    title="Restore this expense"
+                                                  >
+                                                    <RotateCcw className="w-3.5 h-3.5" />
+                                                  </button>
+                                                ) : (
+                                                  <button
+                                                    type="button"
+                                                    onClick={(ev) => {
+                                                      ev.stopPropagation();
+                                                      setDeleteModalMovement({
+                                                        id: e.id,
+                                                        amount: e.amount,
+                                                        displayTitle: cleanDesc || 'Expense',
+                                                        displaySubtitle: e.notes || 'Operating Expense',
+                                                        displayBadge: e.paymentType || 'CASH',
+                                                        displayNote: e.notes,
+                                                      });
+                                                    }}
+                                                    className="p-0.5 rounded text-gray-400 hover:text-rose-600 hover:bg-rose-100/60 transition-colors"
+                                                    title="Cancel this expense"
+                                                  >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                  </button>
+                                                )}
+                                              </div>
+                                            </div>
+                                            <div className="text-gray-500 flex justify-between mt-0.5">
+                                              <span className={isCancelled ? 'text-[10px] text-rose-500 font-medium' : ''}>
+                                                {isCancelled ? 'Cancelled & Reversed' : (e.notes || 'Operating Expense')}
+                                              </span>
+                                              <span className={`uppercase text-[9px] font-extrabold px-1.5 py-0.2 rounded ${
+                                                isCancelled
+                                                  ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                                                  : 'bg-gray-200 text-gray-800'
+                                              }`}>
+                                                {isCancelled ? 'CANCELLED' : e.paymentType}
+                                              </span>
                                             </div>
                                           </div>
-                                          <div className="text-gray-500 flex justify-between mt-0.5">
-                                            <span>{e.notes || 'Operating Expense'}</span>
-                                            <span className="uppercase text-[9px] font-extrabold px-1.5 py-0.2 bg-gray-200 rounded">
-                                              {e.paymentType}
-                                            </span>
-                                          </div>
-                                        </div>
-                                      ))}
+                                        );
+                                      })}
                                     </div>
                                   ) : (
                                     <p className="text-[11px] text-gray-400 italic">No expenses recorded</p>
@@ -1321,6 +1368,8 @@ const CashBookPageBase: React.FC = () => {
                                           m.paymentType
                                         );
 
+                                        const isCancelled = Boolean(m.isCancelled || m.movementBadge === 'CANCELLED' || (m.description || '').includes('[CANCELLED]'));
+
                                         // Note extraction
                                         const rawNote = m.cleanNote || (
                                           m.description && m.description.toLowerCase() !== displayTitle.toLowerCase() ? m.description : null
@@ -1328,53 +1377,86 @@ const CashBookPageBase: React.FC = () => {
                                         const displayNote = rawNote ? rawNote.replace(/^\[[A-Z_]+\]\s*(.*:\s*)?/, '') : null;
 
                                         return (
-                                          <div key={m.id} className="p-2.5 rounded-xl bg-gray-50/90 border border-gray-200/80 text-[11px] shadow-2xs hover:border-gray-300 transition-colors">
+                                          <div
+                                            key={m.id}
+                                            className={`p-2.5 rounded-xl text-[11px] shadow-2xs transition-colors ${
+                                              isCancelled
+                                                ? 'bg-rose-50/20 border border-dashed border-rose-200/80 text-gray-400 opacity-80'
+                                                : 'bg-gray-50/90 border border-gray-200/80 hover:border-gray-300'
+                                            }`}
+                                          >
                                             <div className="flex justify-between items-start gap-2 font-bold text-gray-900">
                                               <div className="flex flex-col min-w-0 pr-2">
-                                                <span className="font-black text-gray-900 text-xs truncate" title={displayTitle}>
+                                                <span
+                                                  className={`font-black text-xs truncate ${isCancelled ? 'line-through text-gray-400' : 'text-gray-900'}`}
+                                                  title={displayTitle}
+                                                >
                                                   {displayTitle}
                                                 </span>
                                                 {displayNote && (
-                                                  <span className="text-[10px] font-semibold text-emerald-700 truncate mt-0.5" title={displayNote}>
+                                                  <span className={`text-[10px] font-semibold truncate mt-0.5 ${isCancelled ? 'text-gray-400 line-through' : 'text-emerald-700'}`} title={displayNote}>
                                                     Note: {displayNote}
                                                   </span>
                                                 )}
                                               </div>
                                               <div className="flex items-center gap-1.5 flex-shrink-0">
-                                                <span className="font-mono font-black text-gray-900 whitespace-nowrap text-xs">
+                                                <span className={`font-mono font-black whitespace-nowrap text-xs ${isCancelled ? 'line-through text-gray-400' : 'text-gray-900'}`}>
                                                   {formatCur(m.amount)}
                                                 </span>
-                                                <button
-                                                  type="button"
-                                                  onClick={(ev) => {
-                                                    ev.stopPropagation();
-                                                    setDeleteModalMovement({
-                                                      ...m,
-                                                      displayTitle,
-                                                      displaySubtitle,
-                                                      displayBadge,
-                                                      displayNote,
-                                                    });
-                                                  }}
-                                                  className="p-1 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                                                  title="Delete this cash movement"
-                                                >
-                                                  <Trash2 className="w-3.5 h-3.5" />
-                                                </button>
+                                                {isCancelled ? (
+                                                  <button
+                                                    type="button"
+                                                    onClick={(ev) => {
+                                                      ev.stopPropagation();
+                                                      handleRestoreMovement(m.id);
+                                                    }}
+                                                    className="p-1 rounded-lg text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 transition-colors flex items-center gap-0.5"
+                                                    title="Restore this movement"
+                                                  >
+                                                    <RotateCcw className="w-3.5 h-3.5" />
+                                                    <span className="text-[10px] font-bold">Restore</span>
+                                                  </button>
+                                                ) : (
+                                                  <button
+                                                    type="button"
+                                                    onClick={(ev) => {
+                                                      ev.stopPropagation();
+                                                      setDeleteModalMovement({
+                                                        ...m,
+                                                        displayTitle,
+                                                        displaySubtitle,
+                                                        displayBadge,
+                                                        displayNote,
+                                                      });
+                                                    }}
+                                                    className="p-1 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                                    title="Cancel this cash movement"
+                                                  >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                  </button>
+                                                )}
                                               </div>
                                             </div>
                                             <div className="text-gray-500 flex justify-between items-center mt-1.5 pt-1 border-t border-gray-200/50">
-                                              <span className="truncate text-[10px] text-gray-600 font-medium">
-                                                {displaySubtitle}
+                                              <span className="truncate text-[10px] font-medium flex items-center gap-1">
+                                                {isCancelled ? (
+                                                  <span className="text-rose-500 font-semibold flex items-center gap-1">
+                                                    <Ban className="w-3 h-3 text-rose-500" /> Cancelled & Reversed
+                                                  </span>
+                                                ) : (
+                                                  <span className="text-gray-600">{displaySubtitle}</span>
+                                                )}
                                               </span>
                                               <span className={`uppercase text-[9px] font-black px-1.5 py-0.5 rounded tracking-wide ${
-                                                displayBadge === 'CASH → BANK' ? 'bg-indigo-100 text-indigo-800 border border-indigo-200' :
-                                                displayBadge === 'BANK → CASH' ? 'bg-cyan-100 text-cyan-800 border border-cyan-200' :
-                                                displayBadge === 'MOBILE_MONEY' || displayBadge === 'MOMO' ? 'bg-purple-100 text-purple-800 border border-purple-200' :
-                                                displayBadge === 'BANK' ? 'bg-blue-100 text-blue-800 border border-blue-200' :
-                                                'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                                isCancelled
+                                                  ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                                                  : displayBadge === 'CASH → BANK' ? 'bg-indigo-100 text-indigo-800 border border-indigo-200' :
+                                                  displayBadge === 'BANK → CASH' ? 'bg-cyan-100 text-cyan-800 border border-cyan-200' :
+                                                  displayBadge === 'MOBILE_MONEY' || displayBadge === 'MOMO' ? 'bg-purple-100 text-purple-800 border border-purple-200' :
+                                                  displayBadge === 'BANK' ? 'bg-blue-100 text-blue-800 border border-blue-200' :
+                                                  'bg-emerald-100 text-emerald-800 border border-emerald-200'
                                               }`}>
-                                                {displayBadge}
+                                                {isCancelled ? 'CANCELLED' : displayBadge}
                                               </span>
                                             </div>
                                           </div>
@@ -1982,12 +2064,12 @@ const CashBookPageBase: React.FC = () => {
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 flex-shrink-0">
-                    <Trash2 className="w-5 h-5" />
+                    <Ban className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="font-black text-gray-900 text-base">Delete Cash Movement?</h3>
+                    <h3 className="font-black text-gray-900 text-base">Cancel Cash Movement?</h3>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      This action will remove the record and reverse its effect on your Cash Book and Bank balances.
+                      This entry will be marked as <strong>CANCELLED</strong> and its balance effect will be reversed immediately.
                     </p>
                   </div>
                 </div>
@@ -2029,7 +2111,7 @@ const CashBookPageBase: React.FC = () => {
               <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
                 <span>
-                  The deducted amount will be immediately returned to Cash at Store, and the rolling balances will be recalculated.
+                  The deducted amount will be immediately returned to Cash at Store, while preserving this transaction visibly as CANCELLED for your audit trail.
                 </span>
               </div>
 
@@ -2051,12 +2133,12 @@ const CashBookPageBase: React.FC = () => {
                   {isDeletingMovement ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Deleting...</span>
+                      <span>Cancelling...</span>
                     </>
                   ) : (
                     <>
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete Entry</span>
+                      <Ban className="w-3.5 h-3.5" />
+                      <span>Mark as CANCELLED</span>
                     </>
                   )}
                 </button>
