@@ -31,7 +31,8 @@ import {
   Receipt,
   ExternalLink,
   Package,
-  Boxes
+  Boxes,
+  Coins
 } from 'lucide-react';
 import { 
   fetchCashBookReport, 
@@ -39,10 +40,14 @@ import {
   updateCashBookConfig, 
   createCashQuickEntry, 
   fetchCompanies,
+  fetchCustomers,
+  fetchSuppliers,
   type CashBookDay, 
   type CashBookSummary,
   type CashBookConfig,
-  type Company
+  type Company,
+  type Customer,
+  type Supplier
 } from '../../services/api';
 import { successToast, errorToast } from '../../helper/toast';
 import WithAuth from '../../components/WithAuth';
@@ -130,9 +135,20 @@ const CashBookPageBase: React.FC = () => {
     amount: '',
     date: new Date().toISOString().split('T')[0],
     description: '',
-    paymentType: 'CASH'
+    paymentType: 'CASH',
+    customerId: '',
+    supplierId: ''
   });
   const [entrySubmitting, setEntrySubmitting] = useState(false);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+
+  useEffect(() => {
+    if (isEntryModalOpen) {
+      if (customers.length === 0) fetchCustomers().then(c => setCustomers(Array.isArray(c) ? c : [])).catch(() => {});
+      if (suppliers.length === 0) fetchSuppliers().then(s => setSuppliers(Array.isArray(s) ? s : [])).catch(() => {});
+    }
+  }, [isEntryModalOpen]);
 
   // Load report data
   const loadReport = async () => {
@@ -232,6 +248,15 @@ const CashBookPageBase: React.FC = () => {
       return;
     }
 
+    if (entryForm.type === 'CREDIT_COLLECTION' && !entryForm.customerId) {
+      errorToast('Please select a customer for credit collection');
+      return;
+    }
+    if (entryForm.type === 'CREDIT_PAYMENT' && !entryForm.supplierId) {
+      errorToast('Please select a supplier for payment');
+      return;
+    }
+
     setEntrySubmitting(true);
     try {
       await createCashQuickEntry({
@@ -239,7 +264,9 @@ const CashBookPageBase: React.FC = () => {
         amount: Number(entryForm.amount),
         date: entryForm.date,
         description: entryForm.description,
-        paymentType: entryForm.paymentType
+        paymentType: entryForm.paymentType,
+        customerId: entryForm.customerId || undefined,
+        supplierId: entryForm.supplierId || undefined
       });
       successToast('Cash movement recorded successfully');
       setIsEntryModalOpen(false);
@@ -248,7 +275,9 @@ const CashBookPageBase: React.FC = () => {
         amount: '',
         date: new Date().toISOString().split('T')[0],
         description: '',
-        paymentType: 'CASH'
+        paymentType: 'CASH',
+        customerId: '',
+        supplierId: ''
       });
       loadReport();
     } catch (err: any) {
@@ -1131,37 +1160,86 @@ const CashBookPageBase: React.FC = () => {
                                     <span>Movements ({row.details?.payments?.length || 0})</span>
                                   </span>
                                   {row.details?.payments && row.details.payments.length > 0 ? (
-                                    <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                                      {row.details.payments.map((m: any) => (
-                                        <div key={m.id} className="p-2 rounded-xl bg-gray-50 border border-gray-100 text-[11px]">
-                                          <div className="flex justify-between font-bold text-gray-900">
-                                            <span className="truncate max-w-[140px]" title={m.customer?.name || m.supplier?.name || m.description || ''}>
-                                              {m.customer?.name 
-                                                ? `${m.customer.name}`
-                                                : m.supplier?.name 
-                                                ? `${m.supplier.name}`
-                                                : (m.description || m.direction)}
-                                            </span>
-                                            <span>{formatCur(m.amount)}</span>
+                                    <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                                      {row.details.payments.map((m: any) => {
+                                        const descLower = (m.description || '').toLowerCase();
+                                        const isDeposit = m.movementCategory === 'BANK_DEPOSIT' || 
+                                          descLower.includes('[bank_deposit]') ||
+                                          descLower.includes('deposit') || 
+                                          descLower.includes('to bank') || 
+                                          descLower.includes('cash in bank') || 
+                                          descLower.includes('store to bank') || 
+                                          descLower.includes('vadharo') ||
+                                          (m.paymentType === 'CASH' && m.direction === 'OUT' && !m.supplierId && !m.customerId && !m.supplier && !m.customer);
+
+                                        const isWithdraw = m.movementCategory === 'BANK_WITHDRAWAL' || 
+                                          descLower.includes('[bank_withdrawal]') ||
+                                          descLower.includes('withdraw') || 
+                                          descLower.includes('from bank') || 
+                                          descLower.includes('bank to store');
+
+                                        const displayTitle = m.movementTitle || (
+                                          isDeposit ? 'Deposit Store Cash into Bank' :
+                                          isWithdraw ? 'Withdraw Cash from Bank into Store' :
+                                          m.customer?.name ? `Customer Receipt: ${m.customer.name}` :
+                                          m.supplier?.name ? `Supplier Payout: ${m.supplier.name}` :
+                                          (m.description || (m.direction === 'IN' ? 'Cash IN' : 'Cash OUT'))
+                                        );
+
+                                        const displaySubtitle = m.movementSubtitle || (
+                                          isDeposit ? 'Cash OUT from store ➔ Bank IN' :
+                                          isWithdraw ? 'Bank OUT ➔ Cash IN to store' :
+                                          m.customerId ? (m.paymentType === 'MOBILE_MONEY' ? 'Customer Receipt (MoMo IN)' : m.paymentType === 'BANK' ? 'Customer Receipt (Bank IN)' : 'Customer Receipt (Cash IN)') :
+                                          m.supplierId ? (m.paymentType === 'MOBILE_MONEY' ? 'Supplier Payout (MoMo OUT)' : m.paymentType === 'BANK' ? 'Supplier Payout (Bank OUT)' : 'Supplier Payout (Cash OUT)') :
+                                          (m.direction === 'IN' ? 'Cash IN' : 'Cash OUT')
+                                        );
+
+                                        const displayBadge = m.movementBadge || (
+                                          isDeposit ? 'CASH → BANK' :
+                                          isWithdraw ? 'BANK → CASH' :
+                                          m.paymentType
+                                        );
+
+                                        // Note extraction
+                                        const rawNote = m.cleanNote || (
+                                          m.description && m.description.toLowerCase() !== displayTitle.toLowerCase() ? m.description : null
+                                        );
+                                        const displayNote = rawNote ? rawNote.replace(/^\[[A-Z_]+\]\s*(.*:\s*)?/, '') : null;
+
+                                        return (
+                                          <div key={m.id} className="p-2.5 rounded-xl bg-gray-50/90 border border-gray-200/80 text-[11px] shadow-2xs">
+                                            <div className="flex justify-between items-start gap-2 font-bold text-gray-900">
+                                              <div className="flex flex-col min-w-0 pr-2">
+                                                <span className="font-black text-gray-900 text-xs truncate" title={displayTitle}>
+                                                  {displayTitle}
+                                                </span>
+                                                {displayNote && (
+                                                  <span className="text-[10px] font-semibold text-emerald-700 truncate mt-0.5" title={displayNote}>
+                                                    Note: {displayNote}
+                                                  </span>
+                                                )}
+                                              </div>
+                                              <span className="font-mono font-black text-gray-900 whitespace-nowrap text-xs">
+                                                {formatCur(m.amount)}
+                                              </span>
+                                            </div>
+                                            <div className="text-gray-500 flex justify-between items-center mt-1.5 pt-1 border-t border-gray-200/50">
+                                              <span className="truncate text-[10px] text-gray-600 font-medium">
+                                                {displaySubtitle}
+                                              </span>
+                                              <span className={`uppercase text-[9px] font-black px-1.5 py-0.5 rounded tracking-wide ${
+                                                displayBadge === 'CASH → BANK' ? 'bg-indigo-100 text-indigo-800 border border-indigo-200' :
+                                                displayBadge === 'BANK → CASH' ? 'bg-cyan-100 text-cyan-800 border border-cyan-200' :
+                                                displayBadge === 'MOBILE_MONEY' || displayBadge === 'MOMO' ? 'bg-purple-100 text-purple-800 border border-purple-200' :
+                                                displayBadge === 'BANK' ? 'bg-blue-100 text-blue-800 border border-blue-200' :
+                                                'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                              }`}>
+                                                {displayBadge}
+                                              </span>
+                                            </div>
                                           </div>
-                                          <div className="text-gray-500 flex justify-between mt-0.5">
-                                            <span className="truncate max-w-[140px] text-[10px]">
-                                              {m.customerId
-                                                ? (m.paymentType === 'MOBILE_MONEY' ? 'Customer Receipt (MoMo IN)' : m.paymentType === 'BANK' ? 'Customer Receipt (Bank IN)' : 'Customer Receipt (Cash IN)')
-                                                : m.supplierId
-                                                ? (m.paymentType === 'MOBILE_MONEY' ? 'Supplier Payout (MoMo OUT)' : m.paymentType === 'BANK' ? 'Supplier Payout (Bank OUT)' : 'Supplier Payout (Cash OUT)')
-                                                : (m.direction === 'IN' ? 'Cash IN' : 'Cash OUT')}
-                                            </span>
-                                            <span className={`uppercase text-[9px] font-extrabold px-1.5 py-0.5 rounded ${
-                                              m.paymentType === 'MOBILE_MONEY' ? 'bg-purple-100 text-purple-800' :
-                                              m.paymentType === 'BANK' ? 'bg-blue-100 text-blue-800' :
-                                              'bg-emerald-100 text-emerald-800'
-                                            }`}>
-                                              {m.paymentType}
-                                            </span>
-                                          </div>
-                                        </div>
-                                      ))}
+                                        );
+                                      })}
                                     </div>
                                   ) : (
                                     <p className="text-[11px] text-gray-400 italic">No cash movements recorded</p>
@@ -1463,6 +1541,136 @@ const CashBookPageBase: React.FC = () => {
                   />
                 </div>
 
+                {/* Contextual Movement Explanatory Banner */}
+                {entryForm.type === 'BANK_DEPOSIT' && (
+                  <div className="p-3 bg-indigo-50/80 border border-indigo-200/70 rounded-2xl flex items-start gap-2.5 text-[11px] text-indigo-900 leading-relaxed">
+                    <Building2 className="w-4 h-4 text-indigo-600 mt-0.5 shrink-0" />
+                    <div>
+                      <span className="font-black text-indigo-950">Store Cash ➔ Bank Account</span>
+                      <p className="text-indigo-700/90 text-[10px] mt-0.5 font-medium">
+                        Physical cash is removed from store counter and deposited into bank account. Decreases <strong>Cash at Store</strong> and increases <strong>Bank Balance</strong>.
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {entryForm.type === 'BANK_WITHDRAWAL' && (
+                  <div className="p-3 bg-cyan-50/80 border border-cyan-200/70 rounded-2xl flex items-start gap-2.5 text-[11px] text-cyan-900 leading-relaxed">
+                    <Wallet className="w-4 h-4 text-cyan-600 mt-0.5 shrink-0" />
+                    <div>
+                      <span className="font-black text-cyan-950">Bank Account ➔ Store Cash</span>
+                      <p className="text-cyan-700/90 text-[10px] mt-0.5 font-medium">
+                        Cash is withdrawn from bank and placed into store counter. Decreases <strong>Bank Balance</strong> and increases <strong>Cash at Store</strong>.
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {entryForm.type === 'OPENING_BALANCE' && (
+                  <div className="p-3 bg-emerald-50/80 border border-emerald-200/70 rounded-2xl flex items-start gap-2.5 text-[11px] text-emerald-900 leading-relaxed">
+                    <Coins className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                    <div>
+                      <span className="font-black text-emerald-950">Capital Inflow / Starting Cash</span>
+                      <p className="text-emerald-700/90 text-[10px] mt-0.5 font-medium">
+                        Inject capital directly into Store Cash without affecting customer credit or supplier payables.
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {entryForm.type === 'EXPENSE' && (
+                  <div className="p-3 bg-rose-50/80 border border-rose-200/70 rounded-2xl flex items-start gap-2.5 text-[11px] text-rose-900 leading-relaxed">
+                    <Receipt className="w-4 h-4 text-rose-600 mt-0.5 shrink-0" />
+                    <div>
+                      <span className="font-black text-rose-950">Store Operating Expense</span>
+                      <p className="text-rose-700/90 text-[10px] mt-0.5 font-medium">
+                        Record shop, factory, or office expenses (fuel, food, repairs, utilities, etc.).
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {entryForm.type === 'CREDIT_COLLECTION' && (
+                  <div className="p-3 bg-teal-50/80 border border-teal-200/70 rounded-2xl flex items-start gap-2.5 text-[11px] text-teal-900 leading-relaxed">
+                    <ArrowDownLeft className="w-4 h-4 text-teal-600 mt-0.5 shrink-0" />
+                    <div>
+                      <span className="font-black text-teal-950">Customer Credit Settlement</span>
+                      <p className="text-teal-700/90 text-[10px] mt-0.5 font-medium">
+                        Receive payment from a customer for outstanding credit invoices. Reduces customer debt.
+                      </p>
+                    </div>
+                  </div>
+                )}
+                {entryForm.type === 'CREDIT_PAYMENT' && (
+                  <div className="p-3 bg-amber-50/80 border border-amber-200/70 rounded-2xl flex items-start gap-2.5 text-[11px] text-amber-900 leading-relaxed">
+                    <ArrowUpRight className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+                    <div>
+                      <span className="font-black text-amber-950">Supplier Credit Payout</span>
+                      <p className="text-amber-700/90 text-[10px] mt-0.5 font-medium">
+                        Pay an outstanding bill to a supplier. Reduces supplier payables.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Customer Picker for Credit Collection */}
+                {entryForm.type === 'CREDIT_COLLECTION' && (
+                  <div className="w-full">
+                    <StandaloneAutocomplete<Customer>
+                      label="Customer *"
+                      placeholder="Search customer..."
+                      value={customers.find(c => String(c.id) === String(entryForm.customerId)) || null}
+                      onChange={(c) => setEntryForm(prev => ({ ...prev, customerId: c?.id ? String(c.id) : '' }))}
+                      options={customers}
+                      getOptionLabel={(c) => `${c.name}${c.contact ? ` (${c.contact})` : ''}`}
+                    />
+                  </div>
+                )}
+
+                {/* Supplier Picker for Credit Payment */}
+                {entryForm.type === 'CREDIT_PAYMENT' && (
+                  <div className="w-full">
+                    <StandaloneAutocomplete<Supplier>
+                      label="Supplier *"
+                      placeholder="Search supplier..."
+                      value={suppliers.find(s => String(s.id) === String(entryForm.supplierId)) || null}
+                      onChange={(s) => setEntryForm(prev => ({ ...prev, supplierId: s?.id ? String(s.id) : '' }))}
+                      options={suppliers}
+                      getOptionLabel={(s) => `${s.name}${s.contact ? ` (${s.contact})` : ''}`}
+                    />
+                  </div>
+                )}
+
+                {/* Payment Method Selector (for Collections, Supplier Payments & Expenses) */}
+                {(entryForm.type === 'CREDIT_COLLECTION' || entryForm.type === 'CREDIT_PAYMENT' || entryForm.type === 'EXPENSE') && (
+                  <div>
+                    <label className="block text-gray-700 font-bold mb-1.5">
+                      Payment Account / Method *
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { id: 'CASH', label: 'Cash (Store)', icon: Wallet, color: 'text-emerald-700 bg-emerald-50 border-emerald-300' },
+                        { id: 'BANK', label: 'Bank Transfer', icon: Building2, color: 'text-blue-700 bg-blue-50 border-blue-300' },
+                        { id: 'MOBILE_MONEY', label: 'Airtel / MoMo', icon: Smartphone, color: 'text-purple-700 bg-purple-50 border-purple-300' }
+                      ].map(m => {
+                        const Icon = m.icon;
+                        const isSelected = entryForm.paymentType === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setEntryForm(prev => ({ ...prev, paymentType: m.id }))}
+                            className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all cursor-pointer ${
+                              isSelected 
+                                ? `${m.color} ring-2 ring-emerald-500/20 font-black shadow-xs` 
+                                : 'border-gray-200 bg-gray-50/60 text-gray-600 hover:bg-gray-100 font-medium'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4 mb-1" />
+                            <span className="text-[10px] leading-tight">{m.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-gray-700 font-bold mb-1">
@@ -1498,7 +1706,7 @@ const CashBookPageBase: React.FC = () => {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Bank slip #1042 / Client cash settlement"
+                    placeholder="e.g. Bank slip #1042 / Excess cash transfer"
                     value={entryForm.description}
                     onChange={e => setEntryForm({ ...entryForm, description: e.target.value })}
                     className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900 outline-none focus:border-emerald-500"
