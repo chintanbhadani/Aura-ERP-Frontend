@@ -1690,6 +1690,11 @@ export const createCashQuickEntry = async (data: {
   return response.data;
 };
 
+export const deleteCashMovementEntry = async (id: string): Promise<any> => {
+  const response = await dataService.delete(`/reports/cash-book/entry/${id}`);
+  return response.data;
+};
+
 // ==================== ITEM-WISE STOCK COUNT & RECONCILIATION ====================
 
 export interface StockCountItem {

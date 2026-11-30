@@ -32,13 +32,16 @@ import {
   ExternalLink,
   Package,
   Boxes,
-  Coins
+  Coins,
+  Trash2,
+  Loader2
 } from 'lucide-react';
 import { 
   fetchCashBookReport, 
   fetchCashBookConfig, 
   updateCashBookConfig, 
   createCashQuickEntry, 
+  deleteCashMovementEntry,
   fetchCompanies,
   fetchCustomers,
   fetchSuppliers,
@@ -203,6 +206,10 @@ const CashBookPageBase: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
 
+  // Delete movement modal state
+  const [deleteModalMovement, setDeleteModalMovement] = useState<any | null>(null);
+  const [isDeletingMovement, setIsDeletingMovement] = useState(false);
+
   // Custom Movement Type Dropdown State
   const [isMovementDropdownOpen, setIsMovementDropdownOpen] = useState(false);
   const movementDropdownRef = useRef<HTMLDivElement>(null);
@@ -362,6 +369,22 @@ const CashBookPageBase: React.FC = () => {
       errorToast(err.response?.data?.error || 'Failed to save cash entry');
     } finally {
       setEntrySubmitting(false);
+    }
+  };
+
+  const handleDeleteMovement = async () => {
+    if (!deleteModalMovement) return;
+    try {
+      setIsDeletingMovement(true);
+      await deleteCashMovementEntry(deleteModalMovement.id);
+      successToast('Entry removed successfully');
+      setDeleteModalMovement(null);
+      loadReport();
+    } catch (err: any) {
+      console.error('Failed to delete movement:', err);
+      errorToast(err.response?.data?.error || err.message || 'Failed to remove entry');
+    } finally {
+      setIsDeletingMovement(false);
     }
   };
 
@@ -1215,7 +1238,27 @@ const CashBookPageBase: React.FC = () => {
                                               <span>{e.description}</span>
                                               <ExternalLink className="w-2.5 h-2.5 text-gray-400 group-hover:text-rose-600 opacity-60 group-hover:opacity-100 transition-opacity" />
                                             </span>
-                                            <span>{formatCur(e.amount)}</span>
+                                            <div className="flex items-center gap-1.5 flex-shrink-0">
+                                              <span>{formatCur(e.amount)}</span>
+                                              <button
+                                                type="button"
+                                                onClick={(ev) => {
+                                                  ev.stopPropagation();
+                                                  setDeleteModalMovement({
+                                                    id: e.id,
+                                                    amount: e.amount,
+                                                    displayTitle: e.description || 'Expense',
+                                                    displaySubtitle: e.notes || 'Operating Expense',
+                                                    displayBadge: e.paymentType || 'CASH',
+                                                    displayNote: e.notes,
+                                                  });
+                                                }}
+                                                className="p-0.5 rounded text-gray-400 hover:text-rose-600 hover:bg-rose-100/60 transition-colors"
+                                                title="Delete this expense"
+                                              >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                              </button>
+                                            </div>
                                           </div>
                                           <div className="text-gray-500 flex justify-between mt-0.5">
                                             <span>{e.notes || 'Operating Expense'}</span>
@@ -1285,7 +1328,7 @@ const CashBookPageBase: React.FC = () => {
                                         const displayNote = rawNote ? rawNote.replace(/^\[[A-Z_]+\]\s*(.*:\s*)?/, '') : null;
 
                                         return (
-                                          <div key={m.id} className="p-2.5 rounded-xl bg-gray-50/90 border border-gray-200/80 text-[11px] shadow-2xs">
+                                          <div key={m.id} className="p-2.5 rounded-xl bg-gray-50/90 border border-gray-200/80 text-[11px] shadow-2xs hover:border-gray-300 transition-colors">
                                             <div className="flex justify-between items-start gap-2 font-bold text-gray-900">
                                               <div className="flex flex-col min-w-0 pr-2">
                                                 <span className="font-black text-gray-900 text-xs truncate" title={displayTitle}>
@@ -1297,9 +1340,28 @@ const CashBookPageBase: React.FC = () => {
                                                   </span>
                                                 )}
                                               </div>
-                                              <span className="font-mono font-black text-gray-900 whitespace-nowrap text-xs">
-                                                {formatCur(m.amount)}
-                                              </span>
+                                              <div className="flex items-center gap-1.5 flex-shrink-0">
+                                                <span className="font-mono font-black text-gray-900 whitespace-nowrap text-xs">
+                                                  {formatCur(m.amount)}
+                                                </span>
+                                                <button
+                                                  type="button"
+                                                  onClick={(ev) => {
+                                                    ev.stopPropagation();
+                                                    setDeleteModalMovement({
+                                                      ...m,
+                                                      displayTitle,
+                                                      displaySubtitle,
+                                                      displayBadge,
+                                                      displayNote,
+                                                    });
+                                                  }}
+                                                  className="p-1 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                                  title="Delete this cash movement"
+                                                >
+                                                  <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
+                                              </div>
                                             </div>
                                             <div className="text-gray-500 flex justify-between items-center mt-1.5 pt-1 border-t border-gray-200/50">
                                               <span className="truncate text-[10px] text-gray-600 font-medium">
@@ -1898,6 +1960,107 @@ const CashBookPageBase: React.FC = () => {
                   </button>
                 </div>
               </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL: DELETE CASH MOVEMENT CONFIRMATION */}
+      <AnimatePresence>
+        {deleteModalMovement && (
+          <div 
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
+            onClick={() => !isDeletingMovement && setDeleteModalMovement(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-gray-100 space-y-4"
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 flex-shrink-0">
+                    <Trash2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black text-gray-900 text-base">Delete Cash Movement?</h3>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      This action will remove the record and reverse its effect on your Cash Book and Bank balances.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={isDeletingMovement}
+                  onClick={() => setDeleteModalMovement(null)}
+                  className="p-1 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors disabled:opacity-50"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Movement Summary Card */}
+              <div className="p-3.5 bg-gray-50/90 rounded-2xl border border-gray-200/80 space-y-2 text-xs">
+                <div className="flex justify-between items-start gap-2">
+                  <div className="font-bold text-gray-900">
+                    <div className="text-xs font-black text-gray-900">
+                      {deleteModalMovement.displayTitle || deleteModalMovement.movementTitle || 'Cash Movement'}
+                    </div>
+                    {deleteModalMovement.displayNote && (
+                      <div className="text-[11px] font-semibold text-emerald-700 mt-0.5">
+                        Note: {deleteModalMovement.displayNote}
+                      </div>
+                    )}
+                  </div>
+                  <span className="font-mono font-black text-rose-600 text-sm whitespace-nowrap">
+                    {formatCur(deleteModalMovement.amount)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-gray-200 text-[11px] text-gray-500">
+                  <span>{deleteModalMovement.displaySubtitle || deleteModalMovement.movementSubtitle || 'Movement Entry'}</span>
+                  <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-gray-200 text-gray-700">
+                    {deleteModalMovement.displayBadge || deleteModalMovement.movementBadge || deleteModalMovement.paymentType}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-amber-800 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                <span>
+                  The deducted amount will be immediately returned to Cash at Store, and the rolling balances will be recalculated.
+                </span>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={isDeletingMovement}
+                  onClick={() => setDeleteModalMovement(null)}
+                  className="px-4 py-2 rounded-xl text-gray-600 hover:bg-gray-100 font-bold text-xs disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeletingMovement}
+                  onClick={handleDeleteMovement}
+                  className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs shadow-md shadow-rose-600/30 flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  {isDeletingMovement ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Deleting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete Entry</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </motion.div>
           </div>
         )}
