@@ -171,37 +171,17 @@ const PartyLedgerDetailPageBase: React.FC = () => {
         
         {/* TOP NAVIGATION & ACTION BAR */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate('/finance/party-ledger')}
-              className="p-2 bg-white hover:bg-gray-100 border border-gray-200 rounded-xl text-gray-600 transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5 text-xs font-bold"
-              title="Return to Master Statement"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Back to Statement</span>
-            </button>
+          <button
+            type="button"
+            onClick={() => navigate('/finance/party-ledger')}
+            className="p-2 px-3 bg-white hover:bg-gray-100 border border-gray-200 rounded-xl text-gray-600 transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5 text-xs font-bold w-fit"
+            title="Return to Master Statement"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Statement</span>
+          </button>
 
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
-                  Party Ledger
-                </h1>
-                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
-                  isCustomer 
-                    ? 'bg-blue-50 text-blue-700 border-blue-200' 
-                    : 'bg-purple-50 text-purple-700 border-purple-200'
-                }`}>
-                  {isCustomer ? 'Customer Statement' : 'Supplier Statement'}
-                </span>
-              </div>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Complete financial statement, chronological journal, debit/credit entries, and settlements.
-              </p>
-            </div>
-          </div>
-
-          {/* Quick Party Switcher Dropdown */}
+          {/* Quick Party Switcher Dropdown & Action */}
           <div className="flex items-center gap-2.5">
             <div className="relative" ref={switcherRef}>
               <button

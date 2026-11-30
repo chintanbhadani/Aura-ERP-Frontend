@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -65,18 +65,78 @@ const DATE_PRESET_TABS: TabOption[] = [
   { id: 'last_month', label: 'Last Month' },
 ];
 
-interface MovementTypeOption {
+interface MovementConfig {
   value: string;
-  label: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  icon: React.ComponentType<{ className?: string }>;
+  iconBg: string;
+  iconColor: string;
+  badgeStyle: string;
 }
 
-const MOVEMENT_TYPE_OPTIONS: MovementTypeOption[] = [
-  { value: 'OPENING_BALANCE', label: '💰 Starting Opening Balance / Capital Inflow (Cash IN)' },
-  { value: 'EXPENSE', label: '🧾 Store Operating Expense (Cash OUT)' },
-  { value: 'BANK_DEPOSIT', label: '🏦 Deposit Store Cash into Bank (Cash in Bank)' },
-  { value: 'BANK_WITHDRAWAL', label: '💵 Withdraw Cash from Bank into Store (Cash out from Bank)' },
-  { value: 'CREDIT_COLLECTION', label: '👥 Received Cash for Credit Sale (Customer Payment)' },
-  { value: 'CREDIT_PAYMENT', label: '🤝 Cash Payment for Purchase (Supplier Payout)' },
+const MOVEMENT_CONFIGS: MovementConfig[] = [
+  {
+    value: 'BANK_DEPOSIT',
+    title: 'Deposit Store Cash into Bank',
+    subtitle: 'Move cash from store counter into bank account',
+    badge: 'Cash ➔ Bank',
+    icon: Building2,
+    iconBg: 'bg-indigo-50 border-indigo-200/80',
+    iconColor: 'text-indigo-600',
+    badgeStyle: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+  },
+  {
+    value: 'BANK_WITHDRAWAL',
+    title: 'Withdraw Cash from Bank',
+    subtitle: 'Withdraw cash from bank into store counter',
+    badge: 'Bank ➔ Cash',
+    icon: Wallet,
+    iconBg: 'bg-cyan-50 border-cyan-200/80',
+    iconColor: 'text-cyan-600',
+    badgeStyle: 'bg-cyan-100 text-cyan-800 border-cyan-200',
+  },
+  {
+    value: 'OPENING_BALANCE',
+    title: 'Capital Inflow / Opening Cash',
+    subtitle: 'Inject funds directly into physical store cash',
+    badge: 'Capital IN',
+    icon: Coins,
+    iconBg: 'bg-emerald-50 border-emerald-200/80',
+    iconColor: 'text-emerald-600',
+    badgeStyle: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  },
+  {
+    value: 'EXPENSE',
+    title: 'Store Operating Expense',
+    subtitle: 'Pay daily factory/store operating expenses',
+    badge: 'Expense OUT',
+    icon: Receipt,
+    iconBg: 'bg-rose-50 border-rose-200/80',
+    iconColor: 'text-rose-600',
+    badgeStyle: 'bg-rose-100 text-rose-800 border-rose-200',
+  },
+  {
+    value: 'CREDIT_COLLECTION',
+    title: 'Received Customer Payment',
+    subtitle: 'Collect cash/bank from customer for credit sale',
+    badge: 'Customer Receipt',
+    icon: ArrowDownLeft,
+    iconBg: 'bg-teal-50 border-teal-200/80',
+    iconColor: 'text-teal-600',
+    badgeStyle: 'bg-teal-100 text-teal-800 border-teal-200',
+  },
+  {
+    value: 'CREDIT_PAYMENT',
+    title: 'Cash Payment for Purchase',
+    subtitle: 'Payout to supplier for purchase / raw material invoice',
+    badge: 'Supplier Payout',
+    icon: ArrowUpRight,
+    iconBg: 'bg-amber-50 border-amber-200/80',
+    iconColor: 'text-amber-600',
+    badgeStyle: 'bg-amber-100 text-amber-800 border-amber-200',
+  }
 ];
 
 const CashBookPageBase: React.FC = () => {
@@ -142,6 +202,24 @@ const CashBookPageBase: React.FC = () => {
   const [entrySubmitting, setEntrySubmitting] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+
+  // Custom Movement Type Dropdown State
+  const [isMovementDropdownOpen, setIsMovementDropdownOpen] = useState(false);
+  const movementDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (movementDropdownRef.current && !movementDropdownRef.current.contains(event.target as Node)) {
+        setIsMovementDropdownOpen(false);
+      }
+    };
+    if (isMovementDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isMovementDropdownOpen]);
 
   useEffect(() => {
     if (isEntryModalOpen) {
@@ -1510,7 +1588,7 @@ const CashBookPageBase: React.FC = () => {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-gray-100 space-y-4"
+              className="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-gray-100 space-y-4"
             >
               <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div className="flex items-center gap-2">
@@ -1526,19 +1604,109 @@ const CashBookPageBase: React.FC = () => {
               </div>
 
               <form onSubmit={handleSaveQuickEntry} className="space-y-4 text-xs">
-                <div className="w-full pt-1">
-                  <StandaloneAutocomplete<MovementTypeOption>
-                    label="Movement Type *"
-                    placeholder="Select Movement Type..."
-                    value={MOVEMENT_TYPE_OPTIONS.find(opt => opt.value === entryForm.type) || null}
-                    onChange={(val) => {
-                      if (val) {
-                        setEntryForm(prev => ({ ...prev, type: val.value }));
-                      }
-                    }}
-                    options={MOVEMENT_TYPE_OPTIONS}
-                    getOptionLabel={(opt) => opt.label}
-                  />
+                {/* Custom Elegant Movement Type Selector */}
+                <div className="relative pt-1" ref={movementDropdownRef}>
+                  <label className="block text-gray-700 font-bold mb-1.5 text-xs">
+                    Movement Type *
+                  </label>
+                  
+                  {(() => {
+                    const currentConfig = MOVEMENT_CONFIGS.find(opt => opt.value === entryForm.type) || MOVEMENT_CONFIGS[0];
+                    const CurrentIcon = currentConfig.icon;
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setIsMovementDropdownOpen(!isMovementDropdownOpen)}
+                          className={`w-full p-2.5 rounded-2xl border text-left flex items-center justify-between transition-all bg-white cursor-pointer ${
+                            isMovementDropdownOpen 
+                              ? 'border-emerald-500 ring-4 ring-emerald-500/10 shadow-sm' 
+                              : 'border-gray-200 hover:border-emerald-400 hover:bg-gray-50/40 shadow-2xs'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className={`w-9 h-9 rounded-xl flex items-center justify-center border shrink-0 ${currentConfig.iconBg}`}>
+                              <CurrentIcon className={`w-4 h-4 ${currentConfig.iconColor}`} />
+                            </div>
+                            <div className="min-w-0 pr-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-black text-gray-900 text-xs truncate">
+                                  {currentConfig.title}
+                                </span>
+                                <span className={`text-[9px] font-black px-1.5 py-0.5 rounded border uppercase tracking-wide shrink-0 ${currentConfig.badgeStyle}`}>
+                                  {currentConfig.badge}
+                                </span>
+                              </div>
+                              <p className="text-[10.5px] text-gray-500 truncate mt-0.5 font-medium">
+                                {currentConfig.subtitle}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="pl-2 flex items-center text-gray-400 shrink-0">
+                            <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isMovementDropdownOpen ? 'rotate-180 text-emerald-600' : ''}`} />
+                          </div>
+                        </button>
+
+                        {/* Dropdown Menu Floating Card */}
+                        <AnimatePresence>
+                          {isMovementDropdownOpen && (
+                            <motion.div
+                              initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                              animate={{ opacity: 1, y: 0, scale: 1 }}
+                              exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                              transition={{ duration: 0.15 }}
+                              className="absolute left-0 right-0 top-full mt-2 z-50 bg-white rounded-2xl shadow-2xl border border-gray-100 p-1.5 max-h-80 overflow-y-auto space-y-1"
+                            >
+                              {MOVEMENT_CONFIGS.map((opt) => {
+                                const ItemIcon = opt.icon;
+                                const isSelected = opt.value === entryForm.type;
+                                return (
+                                  <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={() => {
+                                      setEntryForm(prev => ({ ...prev, type: opt.value }));
+                                      setIsMovementDropdownOpen(false);
+                                    }}
+                                    className={`w-full p-2.5 rounded-xl flex items-center justify-between text-left transition-all cursor-pointer ${
+                                      isSelected 
+                                        ? 'bg-emerald-50/90 border border-emerald-300 shadow-2xs' 
+                                        : 'hover:bg-gray-50/90 border border-transparent'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center border shrink-0 ${opt.iconBg}`}>
+                                        <ItemIcon className={`w-4 h-4 ${opt.iconColor}`} />
+                                      </div>
+                                      <div className="min-w-0 pr-1">
+                                        <div className="flex items-center gap-2">
+                                          <span className={`text-xs truncate ${isSelected ? 'text-emerald-950 font-black' : 'text-gray-900 font-bold'}`}>
+                                            {opt.title}
+                                          </span>
+                                          <span className={`text-[8.5px] font-black px-1.5 py-0.5 rounded border uppercase shrink-0 ${opt.badgeStyle}`}>
+                                            {opt.badge}
+                                          </span>
+                                        </div>
+                                        <p className="text-[10px] text-gray-500 truncate mt-0.5">
+                                          {opt.subtitle}
+                                        </p>
+                                      </div>
+                                    </div>
+
+                                    {isSelected && (
+                                      <div className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 ml-2 shadow-xs">
+                                        <CheckCircle2 className="w-3.5 h-3.5" />
+                                      </div>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </>
+                    );
+                  })()}
                 </div>
 
                 {/* Contextual Movement Explanatory Banner */}

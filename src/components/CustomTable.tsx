@@ -38,6 +38,8 @@ export interface CustomTableProps<T = any> {
   className?: string;
   compact?: boolean;
   skeletonRows?: number;
+  defaultSortKey?: string;
+  defaultSortDirection?: 'asc' | 'desc';
 }
 
 export function CustomTable<T extends Record<string, any>>({
@@ -56,7 +58,9 @@ export function CustomTable<T extends Record<string, any>>({
   toolbar,
   className = '',
   compact = false,
-  skeletonRows = 8
+  skeletonRows = 8,
+  defaultSortKey,
+  defaultSortDirection = 'asc'
 }: CustomTableProps<T>) {
 
   // Internal selection state if uncontrolled
@@ -72,8 +76,8 @@ export function CustomTable<T extends Record<string, any>>({
   };
 
   // Internal Sorting State
-  const [sortKey, setSortKey] = useState<string | null>(null);
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [sortKey, setSortKey] = useState<string | null>(defaultSortKey || null);
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(defaultSortDirection || 'asc');
 
   // Column Resizing State
   const [colWidths, setColWidths] = useState<Record<string, number>>({});
@@ -152,6 +156,11 @@ export function CustomTable<T extends Record<string, any>>({
       const valB = b[sortKey] ?? '';
       if (typeof valA === 'number' && typeof valB === 'number') {
         return sortDirection === 'asc' ? valA - valB : valB - valA;
+      }
+      const dateA = Date.parse(valA);
+      const dateB = Date.parse(valB);
+      if (!isNaN(dateA) && !isNaN(dateB) && typeof valA === 'string' && (valA.includes('-') || valA.includes('/') || valA.includes('T'))) {
+        return sortDirection === 'asc' ? dateA - dateB : dateB - dateA;
       }
       const cmp = String(valA).localeCompare(String(valB));
       return sortDirection === 'asc' ? cmp : -cmp;
