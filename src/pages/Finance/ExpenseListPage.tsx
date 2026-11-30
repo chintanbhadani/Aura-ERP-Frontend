@@ -17,7 +17,10 @@ import {
   Wallet,
   TrendingUp,
   Receipt,
-  Building2
+  Building2,
+  ExternalLink,
+  Truck,
+  Users
 } from 'lucide-react';
 import { 
   Dialog, 
@@ -238,11 +241,66 @@ const ExpenseListPageBase: React.FC = () => {
     {
       key: 'description',
       title: 'DESCRIPTION',
-      render: (_, row: Expense) => (
-        <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-gray-100 text-gray-800 border border-gray-200">
-          {row.description}
-        </span>
-      ),
+      render: (_, row: Expense) => {
+        const descUpper = (row.description || '').toUpperCase();
+        const isShipping = descUpper.includes('SHIPPING') || descUpper.includes('TRANSPORT');
+        const isLabor = descUpper.includes('LABOR') || descUpper.includes('OFFLOADING');
+
+        return (
+          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${
+            isShipping 
+              ? 'bg-cyan-50 text-cyan-800 border-cyan-200' 
+              : isLabor 
+                ? 'bg-amber-50 text-amber-800 border-amber-200' 
+                : 'bg-gray-100 text-gray-800 border-gray-200'
+          }`}>
+            {isShipping && <Truck className="w-3.5 h-3.5 text-cyan-600" />}
+            {isLabor && <Users className="w-3.5 h-3.5 text-amber-600" />}
+            <span>{row.description}</span>
+          </span>
+        );
+      },
+    },
+    {
+      key: 'reference',
+      title: 'REFERENCE / INVOICE',
+      width: '210px',
+      render: (_, row: Expense) => {
+        const rawNotes = row.notes || '';
+        const tagMatch = rawNotes.match(/\[INV_REF:([^\]]+)\]/);
+        const invNo = tagMatch ? tagMatch[1] : (rawNotes.match(/INV-\d{4}-[SP]\d+/i)?.[0] || null);
+        if (!invNo) {
+          return <span className="text-gray-400 text-xs italic">—</span>;
+        }
+
+        const isSales = invNo.includes('-S') || rawNotes.toLowerCase().includes('sales invoice');
+        const isPurchase = invNo.includes('-P') || rawNotes.toLowerCase().includes('purchase invoice');
+        const targetPath = isSales ? `/invoices/sales?search=${invNo}` : `/invoices/purchase?search=${invNo}`;
+
+        return (
+          <span
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(targetPath);
+            }}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer transition-all ${
+              isSales 
+                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200 hover:border-emerald-300' 
+                : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-200 hover:border-indigo-300'
+            }`}
+            title={`Click to view ${isSales ? 'Sales' : 'Purchase'} Invoice ${invNo}`}
+          >
+            <Receipt className={`w-3.5 h-3.5 shrink-0 ${isSales ? 'text-emerald-600' : 'text-indigo-600'}`} />
+            <span className="font-mono tracking-tight">{invNo}</span>
+            <span className={`text-[10px] font-semibold uppercase px-1 py-0.2 rounded ${
+              isSales ? 'bg-emerald-200/60 text-emerald-900' : 'bg-indigo-200/60 text-indigo-900'
+            }`}>
+              {isSales ? 'Sale' : 'Purchase'}
+            </span>
+            <ExternalLink className="w-3 h-3 text-gray-400 ml-0.5" />
+          </span>
+        );
+      },
     },
     {
       key: 'company',
@@ -280,11 +338,14 @@ const ExpenseListPageBase: React.FC = () => {
     {
       key: 'notes',
       title: 'NOTES / REMARKS',
-      render: (_, row: Expense) => (
-        <span className="text-gray-600 text-sm italic">
-          {row.notes || '—'}
-        </span>
-      ),
+      render: (_, row: Expense) => {
+        const cleanNotes = (row.notes || '').replace(/\[INV_REF:[^\]]+\]\s*/g, '').trim();
+        return (
+          <span className="text-gray-600 text-sm italic">
+            {cleanNotes || '—'}
+          </span>
+        );
+      },
     },
     {
       key: 'updatedAt',
@@ -326,7 +387,18 @@ const ExpenseListPageBase: React.FC = () => {
           return Array.isArray(res) ? res : [];
         }}
         selectable={false}
-        onRowClick={(row: Expense) => navigate(`/expenses/${row.id}`)}
+        onRowClick={(row: Expense) => {
+          const rawNotes = row.notes || '';
+          const tagMatch = rawNotes.match(/\[INV_REF:([^\]]+)\]/);
+          const invNo = tagMatch ? tagMatch[1] : (rawNotes.match(/INV-\d{4}-[SP]\d+/i)?.[0] || null);
+          if (invNo) {
+            // DO NOT open expense detail if there is reference cost - navigate directly to the invoice
+            const isSales = invNo.includes('-S') || rawNotes.toLowerCase().includes('sales invoice');
+            navigate(isSales ? `/invoices/sales?search=${invNo}` : `/invoices/purchase?search=${invNo}`);
+            return;
+          }
+          navigate(`/expenses/${row.id}`);
+        }}
         onAddNew={() => navigate('/expenses/new')}
         addNewLabel="Add Expense"
         searchPlaceholder="Search Expenses..."

@@ -1246,16 +1246,29 @@ const CashBookPageBase: React.FC = () => {
                                       {row.details.expenses.map((e: any) => {
                                         const isCancelled = Boolean(e.isCancelled || (e.description || '').includes('[CANCELLED]') || (e.notes || '').includes('[CANCELLED]'));
                                         const cleanDesc = (e.description || '').replace(/^\[CANCELLED\]\s*/i, '');
+                                        const rawNotes = e.notes || '';
+                                        const tagMatch = rawNotes.match(/\[INV_REF:([^\]]+)\]/);
+                                        const invNo = tagMatch ? tagMatch[1] : (rawNotes.match(/INV-\d{4}-[SP]\d+/i)?.[0] || null);
+                                        const isSales = invNo?.includes('-S') || rawNotes.toLowerCase().includes('sales invoice');
+                                        const isPurchase = invNo?.includes('-P') || rawNotes.toLowerCase().includes('purchase invoice');
+                                        const cleanNotes = rawNotes.replace(/\[INV_REF:[^\]]+\]\s*/g, '').trim();
+
                                         return (
                                           <div
                                             key={e.id}
-                                            onClick={handleOpenExpenses}
+                                            onClick={() => {
+                                              if (invNo) {
+                                                navigate(isSales ? `/invoices/sales?search=${invNo}` : `/invoices/purchase?search=${invNo}`);
+                                              } else {
+                                                handleOpenExpenses();
+                                              }
+                                            }}
                                             className={`p-2 rounded-xl text-[11px] transition-all cursor-pointer group ${
                                               isCancelled
                                                 ? 'bg-rose-50/20 border border-dashed border-rose-200/80 text-gray-400 opacity-75'
                                                 : 'bg-gray-50/90 hover:bg-rose-50/70 border border-gray-200/80 hover:border-rose-300 text-gray-900'
                                             }`}
-                                            title={isCancelled ? 'Cancelled operating expense' : 'Click to view in Expenses'}
+                                            title={isCancelled ? 'Cancelled operating expense' : (invNo ? `Click to view ${isSales ? 'Sales' : 'Purchase'} Invoice ${invNo}` : 'Click to view in Expenses')}
                                           >
                                             <div className="flex justify-between font-bold">
                                               <span className={`truncate max-w-[120px] flex items-center gap-1 ${isCancelled ? 'line-through text-gray-400' : 'group-hover:text-rose-700 text-gray-900'}`}>
@@ -1287,9 +1300,9 @@ const CashBookPageBase: React.FC = () => {
                                                         id: e.id,
                                                         amount: e.amount,
                                                         displayTitle: cleanDesc || 'Expense',
-                                                        displaySubtitle: e.notes || 'Operating Expense',
+                                                        displaySubtitle: cleanNotes || 'Operating Expense',
                                                         displayBadge: e.paymentType || 'CASH',
-                                                        displayNote: e.notes,
+                                                        displayNote: cleanNotes,
                                                       });
                                                     }}
                                                     className="p-0.5 rounded text-gray-400 hover:text-rose-600 hover:bg-rose-100/60 transition-colors"
@@ -1300,9 +1313,26 @@ const CashBookPageBase: React.FC = () => {
                                                 )}
                                               </div>
                                             </div>
-                                            <div className="text-gray-500 flex justify-between mt-0.5">
-                                              <span className={isCancelled ? 'text-[10px] text-rose-500 font-medium' : ''}>
-                                                {isCancelled ? 'Cancelled & Reversed' : (e.notes || 'Operating Expense')}
+
+                                            {invNo && (
+                                              <div 
+                                                onClick={(ev) => {
+                                                  ev.stopPropagation();
+                                                  navigate(isSales ? `/invoices/sales?search=${invNo}` : `/invoices/purchase?search=${invNo}`);
+                                                }}
+                                                className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors cursor-pointer"
+                                                title={`Click to view ${isSales ? 'Sales' : 'Purchase'} Invoice ${invNo}`}
+                                              >
+                                                <Receipt className="w-3 h-3 text-indigo-600" />
+                                                <span className="font-mono">{invNo}</span>
+                                                <span className="text-[9px] font-normal uppercase text-indigo-500">({isSales ? 'Sale' : 'Purchase'})</span>
+                                                <ExternalLink className="w-2.5 h-2.5 text-indigo-400" />
+                                              </div>
+                                            )}
+
+                                            <div className="text-gray-500 flex justify-between mt-1 items-center">
+                                              <span className={isCancelled ? 'text-[10px] text-rose-500 font-medium' : 'text-[10px] text-gray-500 truncate max-w-[140px]'}>
+                                                {isCancelled ? 'Cancelled & Reversed' : (cleanNotes || 'Operating Expense')}
                                               </span>
                                               <span className={`uppercase text-[9px] font-extrabold px-1.5 py-0.2 rounded ${
                                                 isCancelled

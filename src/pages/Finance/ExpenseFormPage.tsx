@@ -118,6 +118,17 @@ const ExpenseFormPageBase: React.FC = () => {
     try {
       const data = await fetchExpenseById(expId);
       if (data) {
+        // If this expense is linked to an invoice reference, don't open detail - redirect to the invoice
+        const rawNotes = data.notes || '';
+        const tagMatch = rawNotes.match(/\[INV_REF:([^\]]+)\]/);
+        const invNo = tagMatch ? tagMatch[1] : (rawNotes.match(/INV-\d{4}-[SP]\d+/i)?.[0] || null);
+
+        if (invNo) {
+          const isSales = invNo.includes('-S') || rawNotes.toLowerCase().includes('sales invoice');
+          navigate(isSales ? `/invoices/sales?search=${invNo}` : `/invoices/purchase?search=${invNo}`, { replace: true });
+          return;
+        }
+
         let dateStr = new Date().toISOString().split('T')[0];
         if (data.date) {
           try {
