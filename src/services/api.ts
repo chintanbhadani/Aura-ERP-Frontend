@@ -1015,7 +1015,7 @@ export const createExpenseDescription = async (description: string): Promise<Exp
   return response.data;
 };
 
-export const createExpense = async (data: { date?: string; description: string; amount: number; paymentType?: string; notes?: string }): Promise<Expense> => {
+export const createExpense = async (data: { date?: string; description: string; amount: number; paymentType?: string; notes?: string; companyId?: string }): Promise<Expense> => {
   const response = await dataService.post('/expenses', data);
   return response.data;
 };
@@ -1776,6 +1776,115 @@ export const fetchStockCountSessionById = async (id: string): Promise<StockCount
   const response = await dataService.get(`/stock-count/session/${id}`);
   return response.data;
 };
+
+// ==================== AURA AI AGENT ====================
+
+export interface AiFreeModelOption {
+  id: string;
+  label: string;
+  description: string;
+}
+
+export interface AiConfigResponse {
+  configured: boolean;
+  provider: string;
+  model: string;
+  maskedKey: string;
+  freeModels: AiFreeModelOption[];
+}
+
+export interface AiPendingAction {
+  kind: 'CREATE_DRAFT_INVOICE' | 'CREATE_EXPENSE' | 'CREATE_CASH_MOVEMENT';
+  title: string;
+  subtitle: string;
+  badge: string;
+  totalAmount?: number;
+  warnings?: string[];
+  summaryLines: Array<{ label: string; value: string }>;
+  itemsPreview?: Array<{ name: string; sku: string; qty: number; unitPrice: number; total: number }>;
+  payload: any;
+}
+
+export interface AiChatSessionSummary {
+  id: string;
+  userId: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  messageCount?: number;
+}
+
+export interface AiChatMessageRecord {
+  id: string;
+  sessionId: string;
+  role: 'user' | 'assistant';
+  text: string;
+  modelUsed?: string;
+  toolsUsed?: string[];
+  pendingAction?: AiPendingAction;
+  actionStatus?: 'pending' | 'executing' | 'completed' | 'cancelled';
+  actionResult?: { label: string; route: string };
+  createdAt?: string;
+}
+
+export interface AiChatResponse {
+  sessionId: string;
+  sessionTitle?: string;
+  userMessage?: AiChatMessageRecord;
+  assistantMessage?: AiChatMessageRecord;
+  reply: string;
+  modelUsed: string;
+  toolsUsed: string[];
+  pendingAction?: AiPendingAction;
+}
+
+export const fetchAiConfig = async (): Promise<AiConfigResponse> => {
+  const response = await dataService.get('/ai/config');
+  return response.data;
+};
+
+export const saveAiConfig = async (data: { apiKey?: string; model?: string; provider?: string }): Promise<AiConfigResponse> => {
+  const response = await dataService.post('/ai/config', data);
+  return response.data;
+};
+
+export const fetchAiSessions = async (): Promise<AiChatSessionSummary[]> => {
+  const response = await dataService.get('/ai/sessions');
+  return response.data;
+};
+
+export const createAiSession = async (title?: string): Promise<AiChatSessionSummary> => {
+  const response = await dataService.post('/ai/sessions', { title });
+  return response.data;
+};
+
+export const fetchAiSessionById = async (id: string): Promise<{ session: AiChatSessionSummary; messages: AiChatMessageRecord[] }> => {
+  const response = await dataService.get(`/ai/sessions/${id}`);
+  return response.data;
+};
+
+export const deleteAiSession = async (id: string): Promise<void> => {
+  await dataService.delete(`/ai/sessions/${id}`);
+};
+
+export const updateAiMessageAction = async (
+  messageId: string,
+  actionStatus: 'pending' | 'completed' | 'cancelled',
+  actionResult?: { label: string; route: string } | null
+): Promise<void> => {
+  await dataService.patch(`/ai/messages/${messageId}`, { actionStatus, actionResult });
+};
+
+export const sendAiChatMessage = async (data: {
+  sessionId?: string | null;
+  message: string;
+  companyId?: string;
+  currencySymbol?: string;
+}): Promise<AiChatResponse> => {
+  const response = await dataService.post('/ai/chat', data, { timeout: 45000 });
+  return response.data;
+};
+
 
 
 

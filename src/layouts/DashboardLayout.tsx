@@ -29,11 +29,13 @@ import {
   ClipboardList,
   ShoppingCart,
   TrendingUp,
-  Scale
+  Scale,
+  Sparkles
 } from 'lucide-react';
 
 import Breadcrumbs from '../components/Breadcrumbs';
 import ThemeToggle from '../components/motion/ThemeToggle';
+import AiAssistantDrawer from '../components/AiAssistantDrawer';
 
 interface GlobalSearchItem {
   name: string;
@@ -291,7 +293,19 @@ export function DashboardLayout({ children, breadcrumb, headerSearch, searchValu
   const location = useLocation();
   const [showMenu, setShowMenu] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isAiDrawerOpen, setIsAiDrawerOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleAiShortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsAiDrawerOpen(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleAiShortcut);
+    return () => window.removeEventListener('keydown', handleAiShortcut);
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -350,6 +364,16 @@ export function DashboardLayout({ children, breadcrumb, headerSearch, searchValu
                   <GlobalSearchInput value={searchValue} onChange={onSearchChange} />
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={() => setIsAiDrawerOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer shrink-0"
+                title="Open Aura ERP AI Assistant (⌘ + K)"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Aura AI</span>
+              </button>
 
               <ThemeToggle size="sm" />
               
@@ -422,6 +446,7 @@ export function DashboardLayout({ children, breadcrumb, headerSearch, searchValu
           {children}
         </div>
       </main>
+      <AiAssistantDrawer isOpen={isAiDrawerOpen} onClose={() => setIsAiDrawerOpen(false)} />
     </div>
   );
 }
