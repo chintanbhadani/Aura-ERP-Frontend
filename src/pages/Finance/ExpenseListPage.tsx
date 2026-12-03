@@ -20,7 +20,9 @@ import {
   Building2,
   ExternalLink,
   Truck,
-  Users
+  Users,
+  Smartphone,
+  CreditCard
 } from 'lucide-react';
 import { 
   Dialog, 
@@ -180,15 +182,18 @@ const ExpenseListPageBase: React.FC = () => {
     });
   }, [expenses, quickFilters, filterRules, sortField, sortOrder]);
 
-  // Summary Metrics
+  // Summary Metrics (excluding cancelled auto-entries)
   const totalAmount = useMemo(() => {
-    return filteredExpenses.reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
+    return filteredExpenses
+      .filter(exp => !(exp.description || '').includes('[CANCELLED]'))
+      .reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
   }, [filteredExpenses]);
 
   const todayAmount = useMemo(() => {
     const todayStr = new Date().toISOString().split('T')[0];
     return filteredExpenses
       .filter(exp => {
+        if ((exp.description || '').includes('[CANCELLED]')) return false;
         try {
           return new Date(exp.date).toISOString().split('T')[0] === todayStr;
         } catch {
@@ -245,6 +250,8 @@ const ExpenseListPageBase: React.FC = () => {
         const descUpper = (row.description || '').toUpperCase();
         const isShipping = descUpper.includes('SHIPPING') || descUpper.includes('TRANSPORT');
         const isLabor = descUpper.includes('LABOR') || descUpper.includes('OFFLOADING');
+        const isBankCharge = descUpper.includes('BANK TRANSFER CHARGE') || descUpper.includes('BANK CHARGE');
+        const isMobileMoneyCharge = descUpper.includes('MOBILE MONEY CHARGE') || descUpper.includes('MOMO CHARGE');
 
         return (
           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${
@@ -252,10 +259,16 @@ const ExpenseListPageBase: React.FC = () => {
               ? 'bg-cyan-50 text-cyan-800 border-cyan-200' 
               : isLabor 
                 ? 'bg-amber-50 text-amber-800 border-amber-200' 
-                : 'bg-gray-100 text-gray-800 border-gray-200'
+                : isBankCharge
+                  ? 'bg-blue-50 text-blue-800 border-blue-200'
+                  : isMobileMoneyCharge
+                    ? 'bg-purple-50 text-purple-800 border-purple-200'
+                    : 'bg-gray-100 text-gray-800 border-gray-200'
           }`}>
             {isShipping && <Truck className="w-3.5 h-3.5 text-cyan-600" />}
             {isLabor && <Users className="w-3.5 h-3.5 text-amber-600" />}
+            {isBankCharge && <CreditCard className="w-3.5 h-3.5 text-blue-600" />}
+            {isMobileMoneyCharge && <Smartphone className="w-3.5 h-3.5 text-purple-600" />}
             <span>{row.description}</span>
           </span>
         );
@@ -268,8 +281,25 @@ const ExpenseListPageBase: React.FC = () => {
       render: (_, row: Expense) => {
         const rawNotes = row.notes || '';
         const tagMatch = rawNotes.match(/\[INV_REF:([^\]]+)\]/);
+        const payMatch = rawNotes.match(/\[PAY_REF:([^\]]+)\]/);
         const invNo = tagMatch ? tagMatch[1] : (rawNotes.match(/INV-\d{4}-[SP]\d+/i)?.[0] || null);
         if (!invNo) {
+          if (payMatch) {
+            return (
+              <span
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate('/finance/cash-book');
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border bg-blue-50 hover:bg-blue-100 text-blue-800 border-blue-200 cursor-pointer transition-all"
+                title="View in Cash Book & Payments"
+              >
+                <Wallet className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <span>Payment / Cash Book</span>
+                <ExternalLink className="w-3 h-3 text-gray-400 ml-0.5" />
+              </span>
+            );
+          }
           return <span className="text-gray-400 text-xs italic">—</span>;
         }
 
@@ -339,7 +369,10 @@ const ExpenseListPageBase: React.FC = () => {
       key: 'notes',
       title: 'NOTES / REMARKS',
       render: (_, row: Expense) => {
-        const cleanNotes = (row.notes || '').replace(/\[INV_REF:[^\]]+\]\s*/g, '').trim();
+        const cleanNotes = (row.notes || '')
+          .replace(/\[INV_REF:[^\]]+\]\s*/g, '')
+          .replace(/\[PAY_REF:[^\]]+\]\s*/g, '')
+          .trim();
         return (
           <span className="text-gray-600 text-sm italic">
             {cleanNotes || '—'}

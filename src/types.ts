@@ -112,6 +112,7 @@ export interface Invoice {
   totalAmount: number;
   shippingCharge?: number;
   laborCost?: number;
+  transactionCharge?: number;
   paymentType?: PaymentType;
   cashAmount?: number;
   bankAmount?: number;

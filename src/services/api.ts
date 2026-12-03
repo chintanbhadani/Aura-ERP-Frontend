@@ -471,6 +471,7 @@ export const recordSupplierPayment = async (id: string, data: {
   direction?: 'OUT' | 'IN';
   allocations?: PaymentAllocationItem[];
   companyId?: string;
+  transactionCharge?: number;
 }): Promise<any> => {
   const response = await dataService.post(`/suppliers/${id}/payments`, data);
   return response.data;
@@ -636,6 +637,7 @@ export const recordCustomerPayment = async (id: string, data: {
   direction?: 'IN' | 'OUT';
   allocations?: PaymentAllocationItem[];
   companyId?: string;
+  transactionCharge?: number;
 }): Promise<any> => {
   const response = await dataService.post(`/clients/${id}/payments`, data);
   return response.data;
@@ -1689,6 +1691,8 @@ export const createCashQuickEntry = async (data: {
   customerId?: string;
   supplierId?: string;
   paymentType?: string;
+  companyId?: string;
+  transactionCharge?: number;
 }): Promise<any> => {
   const response = await dataService.post('/reports/cash-book/quick-entry', data);
   return response.data;

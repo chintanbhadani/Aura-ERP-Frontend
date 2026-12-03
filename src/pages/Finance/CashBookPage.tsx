@@ -199,6 +199,7 @@ const CashBookPageBase: React.FC = () => {
   const [entryForm, setEntryForm] = useState({
     type: 'BANK_DEPOSIT',
     amount: '',
+    transactionCharge: '',
     date: new Date().toISOString().split('T')[0],
     description: '',
     paymentType: 'CASH',
@@ -345,6 +346,13 @@ const CashBookPageBase: React.FC = () => {
       return;
     }
 
+    const supportsFee =
+      entryForm.type === 'BANK_DEPOSIT' ||
+      entryForm.type === 'BANK_WITHDRAWAL' ||
+      ((entryForm.type === 'CREDIT_COLLECTION' || entryForm.type === 'CREDIT_PAYMENT') &&
+        (entryForm.paymentType === 'BANK' || entryForm.paymentType === 'MOBILE_MONEY'));
+    const numTxCharge = supportsFee ? Math.max(0, Number(entryForm.transactionCharge || 0)) : 0;
+
     setEntrySubmitting(true);
     try {
       await createCashQuickEntry({
@@ -354,13 +362,16 @@ const CashBookPageBase: React.FC = () => {
         description: entryForm.description,
         paymentType: entryForm.paymentType,
         customerId: entryForm.customerId || undefined,
-        supplierId: entryForm.supplierId || undefined
+        supplierId: entryForm.supplierId || undefined,
+        companyId: selectedCompany !== 'ALL' ? selectedCompany : undefined,
+        transactionCharge: numTxCharge > 0 ? numTxCharge : undefined,
       });
       successToast('Cash movement recorded successfully');
       setIsEntryModalOpen(false);
       setEntryForm({
         type: 'BANK_DEPOSIT',
         amount: '',
+        transactionCharge: '',
         date: new Date().toISOString().split('T')[0],
         description: '',
         paymentType: 'CASH',
@@ -2041,6 +2052,36 @@ const CashBookPageBase: React.FC = () => {
                     />
                   </div>
                 </div>
+
+                {(entryForm.type === 'BANK_DEPOSIT' ||
+                  entryForm.type === 'BANK_WITHDRAWAL' ||
+                  ((entryForm.type === 'CREDIT_COLLECTION' || entryForm.type === 'CREDIT_PAYMENT') &&
+                    (entryForm.paymentType === 'BANK' || entryForm.paymentType === 'MOBILE_MONEY'))) && (
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-gray-800 font-bold text-[11px]">
+                        {(entryForm.type === 'CREDIT_COLLECTION' || entryForm.type === 'CREDIT_PAYMENT') && entryForm.paymentType === 'MOBILE_MONEY'
+                          ? 'Mobile Money Charge / Fee (Optional)'
+                          : 'Bank Transfer Charge / Fee (Optional)'} ({symbol})
+                      </label>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                        Auto Expense
+                      </span>
+                    </div>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      placeholder="e.g. 2000 (leave blank if 0)"
+                      value={entryForm.transactionCharge}
+                      onChange={e => setEntryForm({ ...entryForm, transactionCharge: e.target.value })}
+                      className="w-full bg-white border border-gray-200 rounded-xl px-3 py-1.5 text-xs text-gray-900 font-mono font-bold outline-none focus:border-emerald-500"
+                    />
+                    <p className="text-[10px] text-gray-500">
+                      Automatically recorded in Expenses &amp; deducted from {(entryForm.type === 'CREDIT_COLLECTION' || entryForm.type === 'CREDIT_PAYMENT') && entryForm.paymentType === 'MOBILE_MONEY' ? 'Mobile Money' : 'Bank'} balance.
+                    </p>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-gray-700 font-bold mb-1">

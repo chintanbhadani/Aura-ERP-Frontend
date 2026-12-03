@@ -80,6 +80,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
 
   // Form Fields
   const [amount, setAmount] = useState<string>('');
+  const [transactionCharge, setTransactionCharge] = useState<string>('');
   const [paymentType, setPaymentType] = useState<string>('CASH');
   const [paymentDate, setPaymentDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [description, setDescription] = useState<string>('');
@@ -113,6 +114,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
       setSelectedPartyId(initialPartyId || '');
       setPartySearch(initialPartyName || '');
       setAmount('');
+      setTransactionCharge('');
       setPaymentType('CASH');
       setPaymentDate(new Date().toISOString().split('T')[0]);
       setDescription('');
@@ -342,6 +344,9 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
   }, [openInvoices]);
 
   const numEnteredAmount = parseFloat(amount) || 0;
+  const numTransactionCharge = (paymentType === 'BANK' || paymentType === 'MOBILE_MONEY')
+    ? Math.max(0, parseFloat(transactionCharge) || 0)
+    : 0;
   const unallocatedExcess = Math.max(0, numEnteredAmount - totalAllocatedAmount);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -376,7 +381,8 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
         direction: partyType === 'CUSTOMER' ? ('IN' as const) : ('OUT' as const),
         allocations: selectedAllocations.length > 0 ? selectedAllocations : undefined,
         invoiceId: selectedAllocations.length === 1 ? selectedAllocations[0].invoiceId : undefined,
-        companyId: selectedCompanyId || undefined
+        companyId: selectedCompanyId || undefined,
+        transactionCharge: numTransactionCharge > 0 ? numTransactionCharge : undefined,
       };
 
       if (partyType === 'CUSTOMER') {
@@ -650,7 +656,13 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
               </label>
               <select
                 value={paymentType}
-                onChange={(e) => setPaymentType(e.target.value)}
+                onChange={(e) => {
+                  const nextType = e.target.value;
+                  setPaymentType(nextType);
+                  if (nextType !== 'BANK' && nextType !== 'MOBILE_MONEY') {
+                    setTransactionCharge('');
+                  }
+                }}
                 className="w-full px-3 py-2.5 bg-white border border-gray-300 focus:border-[#059669] rounded-xl text-xs font-bold text-gray-800 focus:outline-none shadow-2xs cursor-pointer"
               >
                 <option value="CASH">Cash Settlement</option>
@@ -672,6 +684,49 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
               />
             </div>
           </div>
+
+          {/* 4B. TRANSACTION / TRANSFER CHARGE FOR BANK OR MOBILE MONEY */}
+          {(paymentType === 'BANK' || paymentType === 'MOBILE_MONEY') && (
+            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-bold text-gray-800">
+                  {paymentType === 'MOBILE_MONEY' ? 'Mobile Money Charge / Fee (Optional)' : 'Bank Transfer Charge / Fee (Optional)'}
+                </label>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                  Auto-recorded in Expenses
+                </span>
+              </div>
+              <div className="relative">
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  placeholder="e.g. 2000 (leave blank if 0)"
+                  value={transactionCharge}
+                  onChange={(e) => setTransactionCharge(e.target.value)}
+                  className="w-full px-3.5 py-2 bg-white border border-gray-300 focus:border-[#059669] rounded-xl text-xs font-bold text-gray-900 focus:outline-none font-mono shadow-2xs"
+                />
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-gray-400">
+                  UGX / USh
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-500 leading-snug">
+                {numTransactionCharge > 0 && numEnteredAmount > 0 ? (
+                  partyType === 'CUSTOMER' ? (
+                    <>
+                      Customer receives full credit of <strong>{formatCurrency(numEnteredAmount)}</strong>; <strong>{formatCurrency(numTransactionCharge)}</strong> is logged in <strong>Expenses</strong> &amp; deducted from {paymentType === 'MOBILE_MONEY' ? 'Mobile Money' : 'Bank'} balance (Net inflow: <strong>{formatCurrency(numEnteredAmount - numTransactionCharge)}</strong>).
+                    </>
+                  ) : (
+                    <>
+                      Supplier is paid full <strong>{formatCurrency(numEnteredAmount)}</strong>; <strong>{formatCurrency(numTransactionCharge)}</strong> is logged in <strong>Expenses</strong> &amp; deducted from {paymentType === 'MOBILE_MONEY' ? 'Mobile Money' : 'Bank'} balance (Total outflow: <strong>{formatCurrency(numEnteredAmount + numTransactionCharge)}</strong>).
+                    </>
+                  )
+                ) : (
+                  <>Deducted from your {paymentType === 'MOBILE_MONEY' ? 'Mobile Money' : 'Bank'} balance and automatically recorded in Expenses without altering party balance.</>
+                )}
+              </p>
+            </div>
+          )}
 
           {/* 5. MULTI-SELECT & AUTO-SELECT OPEN INVOICES ALLOCATION */}
           {effectivePartyId && (

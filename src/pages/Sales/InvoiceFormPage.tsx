@@ -582,6 +582,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
         creditAmount: existingInvoice.creditAmount !== undefined && existingInvoice.creditAmount !== null ? Number(existingInvoice.creditAmount) : '',
         shippingCharge: existingInvoice.shippingCharge !== undefined && existingInvoice.shippingCharge !== null ? Number(existingInvoice.shippingCharge) : '',
         laborCost: existingInvoice.laborCost !== undefined && existingInvoice.laborCost !== null ? Number(existingInvoice.laborCost) : '',
+        transactionCharge: (existingInvoice as any).transactionCharge !== undefined && (existingInvoice as any).transactionCharge !== null ? Number((existingInvoice as any).transactionCharge) : '',
         notes: existingInvoice.notes || '',
         paymentTerms: existingInvoice.paymentTerms || 'Payment due on receipt',
         status: existingInvoice.status || 'Draft',
@@ -632,6 +633,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
       creditAmount: '',
       shippingCharge: '',
       laborCost: '',
+      transactionCharge: '',
       notes: '',
       paymentTerms: 'Payment due on receipt',
       status: 'Draft',
@@ -917,6 +919,11 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
 
       const finalStatus = submissionStatusRef.current || values.status || (isEditMode ? (existingInvoice?.status || 'Draft') : 'Draft');
 
+      const hasElectronicPayment =
+        values.paymentType === 'BANK' ||
+        values.paymentType === 'MOBILE_MONEY' ||
+        (values.paymentType === 'PARTIAL' && (Number(values.bankAmount || 0) > 0 || Number(values.mobileMoneyAmount || 0) > 0));
+
       const payload: any = {
         type: values.type,
         companyId: values.companyId || (companies.find(c => c.isDefault)?.id || companies[0]?.id || undefined),
@@ -927,6 +934,9 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
         paymentTerms: values.paymentTerms,
         shippingCharge: values.shippingCharge !== '' && values.shippingCharge !== undefined ? Number(values.shippingCharge) : 0,
         laborCost: values.laborCost !== '' && values.laborCost !== undefined ? Number(values.laborCost) : 0,
+        transactionCharge: hasElectronicPayment && values.transactionCharge !== '' && values.transactionCharge !== undefined
+          ? Math.max(0, Number(values.transactionCharge))
+          : 0,
         imageUrl: finalImageUrl || undefined,
         attachments: finalAttachments.length > 0 ? finalAttachments : undefined,
         status: finalStatus,
@@ -1585,6 +1595,33 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                               placeholder="0"
                               disabled={isReadOnly}
                             />
+
+                            {/* Bank Transfer / Mobile Money Charge */}
+                            {(values.paymentType === 'BANK' ||
+                              values.paymentType === 'MOBILE_MONEY' ||
+                              (values.paymentType === 'PARTIAL' &&
+                                (Number(values.bankAmount || 0) > 0 || Number(values.mobileMoneyAmount || 0) > 0))) && (
+                              <div>
+                                <TextFieldComponent
+                                  name="transactionCharge"
+                                  label={`${
+                                    values.paymentType === 'MOBILE_MONEY'
+                                      ? 'Mobile Money Charge'
+                                      : values.paymentType === 'BANK'
+                                        ? 'Bank Transfer Charge'
+                                        : 'Bank / MoMo Charge'
+                                  } (${currency?.symbol || 'USh'})`}
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  placeholder="0"
+                                  disabled={isReadOnly}
+                                />
+                                <p className="mt-1 text-[10px] text-gray-500 leading-tight">
+                                  Logged automatically in Expenses on Submit; does not change invoice total.
+                                </p>
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -2065,6 +2102,19 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                 {format(grandTotalAmount)}
                               </span>
                             </div>
+
+                            {(values.paymentType === 'BANK' ||
+                              values.paymentType === 'MOBILE_MONEY' ||
+                              (values.paymentType === 'PARTIAL' &&
+                                (Number(values.bankAmount || 0) > 0 || Number(values.mobileMoneyAmount || 0) > 0))) &&
+                              Number(values.transactionCharge || 0) > 0 && (
+                                <div className="pt-2 border-t border-dashed border-gray-200 flex justify-between items-center text-[11px] text-rose-700 font-semibold">
+                                  <span>
+                                    {values.paymentType === 'MOBILE_MONEY' ? 'Mobile Money Charge' : 'Bank Transfer Charge'} (Expense)
+                                  </span>
+                                  <span className="font-mono">{format(Number(values.transactionCharge))}</span>
+                                </div>
+                              )}
                           </div>
                         </div>
 
