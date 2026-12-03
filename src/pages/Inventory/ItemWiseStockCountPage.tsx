@@ -168,8 +168,8 @@ export const ItemWiseStockCountPageBase: React.FC = () => {
         };
       }
 
-      const numVal = parseInt(valStr, 10);
-      const safeVal = isNaN(numVal) ? 0 : Math.max(0, numVal);
+      const numVal = parseFloat(valStr);
+      const safeVal = isNaN(numVal) ? 0 : Math.max(0, Math.round(numVal * 10000) / 10000);
       const systemQty = Number(item.systemQty || 0);
       const costPrice = Number(item.costPrice || 0);
       const varianceQty = safeVal - systemQty;
@@ -360,7 +360,7 @@ export const ItemWiseStockCountPageBase: React.FC = () => {
               const targetIdx = updated.findIndex(i => i.itemCode.toLowerCase() === code || i.itemName.toLowerCase() === code);
               if (targetIdx !== -1) {
                 const target = updated[targetIdx];
-                const countedNum = Math.max(0, parseInt(String(countedRaw), 10) || 0);
+                const countedNum = Math.max(0, Math.round((parseFloat(String(countedRaw)) || 0) * 10000) / 10000);
                 const varianceQty = countedNum - target.systemQty;
                 const varianceValue = varianceQty * target.costPrice;
 

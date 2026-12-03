@@ -106,6 +106,7 @@ const JUMP_FIELDS = [
   { label: 'Disabled', name: 'disabled', tab: 'details' },
   { label: 'Allow Alternative Item', name: 'allowAlternativeItem', tab: 'details' },
   { label: 'Maintain Stock', name: 'maintainStock', tab: 'details' },
+  { label: 'Allow Decimal Quantities', name: 'allowDecimal', tab: 'details' },
   { label: 'Excisable Item', name: 'excisableItem', tab: 'details' },
   { label: 'Has Variants', name: 'hasVariants', tab: 'details' },
   { label: 'Include Item In Manufacturing', name: 'includeInManufacturing', tab: 'details' },
@@ -902,6 +903,7 @@ const ProductFormPageBase: React.FC = () => {
         disabled: Boolean(values.disabled),
         allowAlternativeItem: Boolean(values.allowAlternativeItem),
         maintainStock: Boolean(values.maintainStock),
+        allowDecimal: Boolean(values.allowDecimal),
         excisableItem: Boolean(values.excisableItem),
         hasVariants: Boolean(values.hasVariants),
         includeInManufacturing: Boolean(values.includeInManufacturing),
@@ -1040,6 +1042,7 @@ const ProductFormPageBase: React.FC = () => {
         disabled: initialData?.disabled ?? false,
         allowAlternativeItem: initialData?.allowAlternativeItem ?? false,
         maintainStock: initialData?.maintainStock ?? true,
+        allowDecimal: initialData?.allowDecimal ?? false,
         excisableItem: initialData?.excisableItem ?? false,
         hasVariants: initialData?.hasVariants ?? false,
         includeInManufacturing: initialData?.includeInManufacturing ?? true,
@@ -1522,6 +1525,26 @@ const ProductFormPageBase: React.FC = () => {
                             options={units}
                             getOptionLabel={(u) => u?.name || ''}
                             creatable
+                            onChange={(selectedUnit: any) => {
+                              if (!isEditMode && selectedUnit?.name) {
+                                const unitNameLower = String(selectedUnit.name).trim().toLowerCase();
+                                const decimalUnits = [
+                                  'kg', 'kgs', 'kilogram', 'kilograms',
+                                  'g', 'gm', 'gms', 'gram', 'grams', 'mg',
+                                  'l', 'ltr', 'ltrs', 'liter', 'liters', 'litre', 'litres', 'ml',
+                                  'm', 'mtr', 'mtrs', 'meter', 'meters', 'metre', 'metres',
+                                  'cm', 'mm', 'ft', 'foot', 'feet', 'inch', 'inches', 'yard', 'yards',
+                                  'ton', 'tons', 'tonne', 'tonnes', 'quintal', 'lb', 'lbs', 'oz', 'loose',
+                                ];
+                                const isDecimalUnit = decimalUnits.some(
+                                  (kw) =>
+                                    unitNameLower === kw ||
+                                    unitNameLower.startsWith(`${kw} `) ||
+                                    unitNameLower.endsWith(` ${kw}`)
+                                );
+                                setFieldValue('allowDecimal', isDecimalUnit);
+                              }
+                            }}
                             onCreate={(newUnitName) => {
                               return new Promise((resolve) => {
                                 setPendingUnitName(newUnitName);
@@ -1583,6 +1606,21 @@ const ProductFormPageBase: React.FC = () => {
                               className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                             />
                             <span>Maintain Stock</span>
+                          </label>
+
+                          <label className="flex items-start gap-3 text-xs font-bold text-gray-800 cursor-pointer hover:text-primary-700 transition-colors pt-1.5 border-t border-gray-100">
+                            <input 
+                              type="checkbox" 
+                              checked={Boolean(values.allowDecimal)} 
+                              onChange={(e) => setFieldValue('allowDecimal', e.target.checked)}
+                              className="w-4 h-4 mt-0.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500 shrink-0"
+                            />
+                            <span className="flex flex-col">
+                              <span>Allow Decimal Quantities</span>
+                              <span className="text-[11px] font-normal text-gray-500 leading-snug mt-0.5">
+                                Allow fractional quantities (e.g. 0.5 kg, 1.25 m) in invoices and stock entries. Leave unchecked for whole units like Packets or Pieces.
+                              </span>
+                            </span>
                           </label>
 
                           <label className="flex items-center gap-3 text-xs font-bold text-gray-800 cursor-pointer hover:text-primary-700 transition-colors">

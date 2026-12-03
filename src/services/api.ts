@@ -123,6 +123,7 @@ export interface Product {
   updatedAt?: string;
   disabled?: boolean;
   allowAlternativeItem?: boolean;
+  allowDecimal?: boolean;
   maintainStock?: boolean;
   excisableItem?: boolean;
   hasVariants?: boolean;
@@ -761,6 +762,8 @@ export interface ProductBatchData {
   productId: string;
   productName: string;
   sku: string;
+  uom?: string;
+  allowDecimal?: boolean;
   totalStock: number;
   defaultSellingPrice: number;
   batches: AvailableBatch[];
@@ -943,6 +946,7 @@ export interface SkuMaster {
   name: string;
   sku: string;
   status?: string;
+  allowDecimal?: boolean;
   categoryId?: string | null;
   category?: Category | null;
 }

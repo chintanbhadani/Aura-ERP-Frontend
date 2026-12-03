@@ -48,6 +48,7 @@ export interface Product {
   supplier?: Supplier;
   unitId?: string;
   unit?: Unit;
+  allowDecimal?: boolean;
   fifoPrice?: number;
   fifoValue?: number;
   wacPrice?: number;

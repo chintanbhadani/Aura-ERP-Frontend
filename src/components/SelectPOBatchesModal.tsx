@@ -31,6 +31,7 @@ export interface SelectPOBatchesModalProps {
   productName: string;
   productSku?: string;
   invoiceDate?: string;
+  allowDecimal?: boolean;
   initialTargetQty?: number;
   initialAllocations?: { purchaseItemId: string; quantity: number }[];
   onConfirmAllocation: (allocations: SelectedPOAllocation[], totalAllocatedQty: number, weightedCost: number) => void;
@@ -43,6 +44,7 @@ export const SelectPOBatchesModal: React.FC<SelectPOBatchesModalProps> = ({
   productName,
   productSku,
   invoiceDate,
+  allowDecimal,
   initialAllocations = [],
   onConfirmAllocation,
 }) => {
@@ -50,22 +52,28 @@ export const SelectPOBatchesModal: React.FC<SelectPOBatchesModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [batchData, setBatchData] = useState<ProductBatchData | null>(null);
   const [allocations, setAllocations] = useState<Record<string, number>>({});
+  const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (isOpen && productId) {
       loadBatches();
       if (initialAllocations && initialAllocations.length > 0) {
         const initialMap: Record<string, number> = {};
+        const initialRaw: Record<string, string> = {};
         initialAllocations.forEach(a => {
           initialMap[a.purchaseItemId] = a.quantity;
+          initialRaw[a.purchaseItemId] = String(a.quantity);
         });
         setAllocations(initialMap);
+        setRawInputs(initialRaw);
       } else {
         setAllocations({});
+        setRawInputs({});
       }
     } else {
       setBatchData(null);
       setAllocations({});
+      setRawInputs({});
     }
   }, [isOpen, productId, invoiceDate, JSON.stringify(initialAllocations)]);
 
@@ -83,9 +91,11 @@ export const SelectPOBatchesModal: React.FC<SelectPOBatchesModalProps> = ({
   };
 
   const batches = batchData?.batches || [];
+  const isDecimalAllowed = allowDecimal !== undefined ? allowDecimal : Boolean(batchData?.allowDecimal);
 
   const handleClear = () => {
     setAllocations({});
+    setRawInputs({});
   };
 
   const handleQtyChange = (purchaseItemId: string, maxQty: number, val: string) => {
@@ -94,18 +104,43 @@ export const SelectPOBatchesModal: React.FC<SelectPOBatchesModalProps> = ({
       errorToast(`Cannot pick batch "${batch.poNumber}". It only arrives on ${new Date(batch.date).toLocaleDateString('en-GB')}, which is after your invoice date.`);
       return;
     }
-    const num = parseFloat(val);
-    if (isNaN(num) || num <= 0) {
-      const copy = { ...allocations };
-      delete copy[purchaseItemId];
-      setAllocations(copy);
+
+    if (val === '') {
+      setRawInputs(prev => ({ ...prev, [purchaseItemId]: '' }));
+      setAllocations(prev => {
+        const copy = { ...prev };
+        delete copy[purchaseItemId];
+        return copy;
+      });
       return;
     }
-    const clamped = Math.min(num, maxQty);
-    setAllocations({
-      ...allocations,
-      [purchaseItemId]: clamped,
-    });
+
+    const num = parseFloat(val);
+    if (isNaN(num) || num < 0) return;
+
+    if (!isDecimalAllowed && (val.includes('.') || Math.abs(num - Math.round(num)) > 1e-6)) {
+      errorToast(`Decimal quantities are not allowed for "${productName}". Enable "Allow Decimal Quantities" on the item to allow fractional quantities.`);
+      return;
+    }
+
+    if (num > maxQty) {
+      const clampedStr = String(maxQty);
+      setRawInputs(prev => ({ ...prev, [purchaseItemId]: clampedStr }));
+      setAllocations(prev => ({ ...prev, [purchaseItemId]: maxQty }));
+      return;
+    }
+
+    // Keep exact user typing like "0." or "0.5" while updating numeric allocation
+    setRawInputs(prev => ({ ...prev, [purchaseItemId]: val }));
+    if (num === 0) {
+      setAllocations(prev => {
+        const copy = { ...prev };
+        delete copy[purchaseItemId];
+        return copy;
+      });
+    } else {
+      setAllocations(prev => ({ ...prev, [purchaseItemId]: num }));
+    }
   };
 
   // Calculations
@@ -172,9 +207,18 @@ export const SelectPOBatchesModal: React.FC<SelectPOBatchesModalProps> = ({
                     {productSku}
                   </span>
                 )}
+                <span
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                    isDecimalAllowed
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                  }`}
+                >
+                  {isDecimalAllowed ? 'Decimals Allowed' : 'Whole Numbers Only'}
+                </span>
               </div>
               <p className="text-xs text-gray-500 mt-0.5">
-                Item: <span className="font-semibold text-gray-800">{productName}</span> • Total On Hand: <span className="font-bold text-emerald-700">{batchData?.totalStock ?? 0} Units</span>
+                Item: <span className="font-semibold text-gray-800">{productName}</span> • Total On Hand: <span className="font-bold text-emerald-700">{batchData?.totalStock ?? 0} {batchData?.uom || 'Units'}</span>
               </p>
             </div>
           </div>
@@ -315,9 +359,16 @@ export const SelectPOBatchesModal: React.FC<SelectPOBatchesModalProps> = ({
                               <input
                                 type="number"
                                 min="0"
+                                step={isDecimalAllowed ? 'any' : 1}
                                 max={batch.availableQuantity}
-                                value={picked > 0 ? picked : ''}
+                                value={rawInputs[batch.purchaseItemId] ?? (picked > 0 ? String(picked) : '')}
                                 placeholder="0"
+                                onKeyDown={(e) => {
+                                  if (!isDecimalAllowed && (e.key === '.' || e.key === ',')) {
+                                    e.preventDefault();
+                                    errorToast(`Decimal quantities are not allowed for "${productName}". Enable "Allow Decimal Quantities" on the item.`);
+                                  }
+                                }}
                                 onChange={(e) => handleQtyChange(batch.purchaseItemId, batch.availableQuantity, e.target.value)}
                                 className="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 text-center font-bold text-sm text-gray-900 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 outline-none"
                               />

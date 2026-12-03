@@ -114,7 +114,7 @@ const invoiceValidationSchema = Yup.object({
   items: Yup.array().of(
     Yup.object({
       productId: Yup.string().required('Item is required'),
-      quantity: Yup.number().typeError('Must be a number').min(0.01, 'Min 0.01').required('Quantity is required'),
+      quantity: Yup.number().typeError('Must be a number').min(0.001, 'Min 0.001').required('Quantity is required'),
       unitPrice: Yup.number().typeError('Must be a number').min(0, 'Min 0').required('Price is required'),
     })
   ).min(1, 'Please add at least one line item')
@@ -219,6 +219,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
     sellingPrice: number;
     quantity: number;
     uom: string;
+    allowDecimal?: boolean;
     initialAllocations?: { purchaseItemId: string; quantity: number }[];
   } | null>(null);
 
@@ -338,6 +339,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
         name: s.name || s.sku || 'Item',
         sku: s.sku || '',
         uom: s.uom || s.unit?.name || 'Pcs',
+        allowDecimal: Boolean(s.allowDecimal),
         selling_price: Number(s.selling_price ?? s.price) || 0,
         cost_price: Number(s.cost_price) || 0,
         quantity: stockAsOfDate,
@@ -653,7 +655,8 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
       sku: found?.sku || '',
       sellingPrice: Number(currentItem.unitPrice) || found?.selling_price || 0,
       quantity: Number(currentItem.quantity) || 1,
-      uom: currentItem.uom || found?.uom || 'Pcs',
+      uom: found?.uom || currentItem.uom || 'Pcs',
+      allowDecimal: Boolean(found?.allowDecimal),
       initialAllocations: currentItem.poAllocations || [],
     });
     setActivePOItemIndex(index);
@@ -799,6 +802,17 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
         }
         errorToast(typeof firstErrMsg === 'string' ? `Cannot save: ${firstErrMsg}` : 'Please complete all required fields.');
         return;
+      }
+
+      // Validate per-item decimal quantity rules
+      for (const it of (formikRef.current.values.items || [])) {
+        if (!it.productId) continue;
+        const prod = itemMasterOptions.find(p => p.id === it.productId);
+        const qty = Number(it.quantity);
+        if (prod && !prod.allowDecimal && Number.isFinite(qty) && Math.abs(qty - Math.round(qty)) > 1e-6) {
+          errorToast(`Decimal quantities are not allowed for "${prod.name}". Enable "Allow Decimal Quantities" on the item to use fractional quantities.`);
+          return;
+        }
       }
 
       // Strict available stock check for Sales Invoices (user can add only available stock)
@@ -1710,8 +1724,21 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
 
                                                     if (values.type === 'SALES') {
                                                       const currentQty = Number(values.items[index]?.quantity) || 1;
-                                                      const safeQty = Math.max(1, Math.min(currentQty, availableStock));
+                                                      const allowDec = Boolean(selectedProduct.allowDecimal);
+                                                      let safeQty = 0;
+                                                      if (availableStock > 0) {
+                                                        if (allowDec) {
+                                                          safeQty = availableStock < 1 ? availableStock : Math.max(0.001, Math.min(currentQty, availableStock));
+                                                        } else {
+                                                          const wholeStock = Math.floor(availableStock);
+                                                          const wholeCurr = Math.max(1, Math.round(currentQty));
+                                                          safeQty = wholeStock >= 1 ? Math.min(wholeCurr, wholeStock) : 0;
+                                                        }
+                                                      }
                                                       setFieldValue(`items.${index}.quantity`, safeQty);
+                                                    } else if (!selectedProduct.allowDecimal) {
+                                                      const currentQty = Number(values.items[index]?.quantity) || 1;
+                                                      setFieldValue(`items.${index}.quantity`, Math.max(1, Math.round(currentQty)));
                                                     }
                                                   } else {
                                                     setFieldValue(`items.${index}.productId`, '');
@@ -1734,7 +1761,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                                     <div className="mt-1 flex items-center justify-between text-[11px] text-gray-500 px-1">
                                                       <span>Stock on {dateFormatted}:</span>
                                                       <span className="font-semibold px-1.5 py-0.5 rounded border text-emerald-700 bg-emerald-50 border-emerald-200">
-                                                        {productQty} {item.uom || 'Nos'}
+                                                        {productQty} {prod?.uom || item.uom || 'Nos'}
                                                       </span>
                                                     </div>
                                                   );
@@ -1821,7 +1848,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                               <input
                                                 type="text"
                                                 readOnly
-                                                value={item.uom || 'Pcs'}
+                                                value={(itemMasterOptions.find((o) => o.id === item.productId)?.uom) || item.uom || 'Pcs'}
                                                 className="w-full bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-xs text-gray-600 font-medium cursor-not-allowed text-center outline-none"
                                               />
                                             </td>
@@ -1829,6 +1856,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                             <td className="py-2.5 px-3 w-32 min-w-[110px] border-r border-gray-200">
                                               {(() => {
                                                 const itemProd = itemMasterOptions.find((o) => o.id === item.productId);
+                                                const isDecimalAllowed = itemProd ? Boolean(itemProd.allowDecimal) : true;
                                                 const originalQty = isEditMode
                                                   ? Number(existingInvoice?.items?.find((it: any) => it.productId === item.productId)?.quantity || 0)
                                                   : 0;
@@ -1844,11 +1872,23 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                                       placeholder="1"
                                                       disabled={isReadOnly}
                                                       inputProps={{
-                                                        min: 1,
-                                                        ...(maxAvailable !== undefined ? { max: maxAvailable } : {})
+                                                        min: isDecimalAllowed ? 0.001 : 1,
+                                                        step: isDecimalAllowed ? 'any' : 1,
+                                                        ...(maxAvailable !== undefined ? { max: maxAvailable } : {}),
+                                                        onKeyDown: (e: any) => {
+                                                          if (!isDecimalAllowed && (e.key === '.' || e.key === ',')) {
+                                                            e.preventDefault();
+                                                            errorToast(`Decimal quantities are not allowed for "${itemProd?.name || 'this item'}". Enable "Allow Decimal Quantities" on the item to allow fractions.`);
+                                                          }
+                                                        }
                                                       }}
                                                       onChange={(e: any) => {
-                                                        const val = Number(e.target.value);
+                                                        const rawVal = String(e.target.value ?? '');
+                                                        const val = Number(rawVal);
+                                                        if (!isDecimalAllowed && rawVal !== '' && (rawVal.includes('.') || (Number.isFinite(val) && Math.abs(val - Math.round(val)) > 1e-6))) {
+                                                          errorToast(`Decimal quantities are not allowed for "${itemProd?.name || 'this item'}". Enable "Allow Decimal Quantities" on the item to allow fractions.`);
+                                                          return;
+                                                        }
                                                         if (maxAvailable !== undefined && val > maxAvailable) {
                                                           const dateFormatted = values.date ? new Date(values.date).toLocaleDateString('en-GB') : 'selected date';
                                                           if (maxAvailable === 0) {
@@ -1870,7 +1910,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                                       <div className="mt-1 flex items-center justify-between text-[10px] text-gray-500 font-medium px-0.5">
                                                         <span>Max:</span>
                                                         <span className={maxAvailable === 0 ? 'text-rose-600 font-bold' : 'text-slate-700 font-bold'}>
-                                                          {maxAvailable} {item.uom || 'Pcs'}
+                                                          {maxAvailable} {itemProd?.uom || item.uom || 'Pcs'}
                                                         </span>
                                                       </div>
                                                     )}
@@ -2330,6 +2370,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
               productName={selectedPOProduct?.name || ''}
               productSku={selectedPOProduct?.sku}
               invoiceDate={values.date}
+              allowDecimal={selectedPOProduct?.allowDecimal}
               initialTargetQty={selectedPOProduct?.quantity || 1}
               initialAllocations={selectedPOProduct?.initialAllocations}
               onConfirmAllocation={handleConfirmPOAllocation}
