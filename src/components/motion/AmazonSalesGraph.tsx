@@ -4,8 +4,6 @@ import { LineChart } from '@mui/x-charts/LineChart';
 import { 
   GripVertical, 
   Search, 
-  Sparkles, 
-  MoreVertical, 
   TrendingUp, 
   ChevronDown, 
   Check, 
@@ -23,7 +21,6 @@ export interface AmazonSalesGraphProps {
   presetRange?: string;
   selectedRange?: DateRangeOption;
   onDateRangeChange?: (range: DateRangeOption, startDate: string, endDate: string) => void;
-  onAnalyseClick?: () => void;
 }
 
 export type DateRangeOption =
@@ -142,8 +139,7 @@ export const AmazonSalesGraph: React.FC<AmazonSalesGraphProps> = ({
   className = '',
   presetRange,
   selectedRange,
-  onDateRangeChange,
-  onAnalyseClick
+  onDateRangeChange
 }) => {
   const { format, symbol } = useCurrency();
   const curSymbol = currencySymbol || symbol || 'USh';
@@ -512,30 +508,6 @@ export const AmazonSalesGraph: React.FC<AmazonSalesGraphProps> = ({
           <span className="text-xs text-gray-400 font-mono ml-2">
             Updated: {currentTime}
           </span>
-        </div>
-
-        {/* Action Links & Menu */}
-        <div className="flex items-center gap-4 text-xs font-semibold">
-          <button
-            onClick={onAnalyseClick}
-            className="text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer transition-colors"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-blue-500" />
-            <span>Analyse sales trends</span>
-          </button>
-
-          <span className="text-gray-300">|</span>
-
-          <button
-            onClick={onAnalyseClick}
-            className="text-blue-600 hover:text-blue-800 cursor-pointer transition-colors"
-          >
-            Profit analytics
-          </button>
-
-          <button className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100 cursor-pointer">
-            <MoreVertical className="w-4 h-4" />
-          </button>
         </div>
       </div>
 

@@ -40,6 +40,7 @@ export interface CustomTableProps<T = any> {
   skeletonRows?: number;
   defaultSortKey?: string;
   defaultSortDirection?: 'asc' | 'desc';
+  footerContent?: React.ReactNode;
 }
 
 export function CustomTable<T extends Record<string, any>>({
@@ -60,7 +61,8 @@ export function CustomTable<T extends Record<string, any>>({
   compact = false,
   skeletonRows = 8,
   defaultSortKey,
-  defaultSortDirection = 'asc'
+  defaultSortDirection = 'asc',
+  footerContent
 }: CustomTableProps<T>) {
 
   // Internal selection state if uncontrolled
@@ -494,6 +496,9 @@ export function CustomTable<T extends Record<string, any>>({
               })
             )}
           </tbody>
+          {footerContent && !loading && currentPageData.length > 0 && (
+            <tfoot>{footerContent}</tfoot>
+          )}
         </table>
       </div>
 

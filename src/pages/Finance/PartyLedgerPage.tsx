@@ -9,16 +9,8 @@ import {
   Search, 
   Download, 
   RefreshCw, 
-  TrendingUp, 
-  TrendingDown, 
-  Receipt, 
-  Wallet, 
   ExternalLink, 
-  Loader2, 
   Scale, 
-  CheckCircle2, 
-  AlertCircle,
-  Calendar,
   Plus,
   Building2
 } from 'lucide-react';
@@ -27,7 +19,8 @@ import { fetchPartyLedgerReport, fetchCompanies, type Company } from '../../serv
 import { errorToast } from '../../helper/toast';
 import { ERPExportModal } from '../../components/ERPList/ERPExportModal';
 import { RecordPaymentModal } from '../../components/PartyLedger/RecordPaymentModal';
-import type { ColumnDef } from '../../components/CustomTable';
+import { CustomTable, type ColumnDef } from '../../components/CustomTable';
+import { PillTabs, type TabOption } from '../../components/motion/PillTabs';
 
 export const PartyLedgerPageBase: React.FC = () => {
   const navigate = useNavigate();
@@ -48,6 +41,12 @@ export const PartyLedgerPageBase: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'ALL' | 'CUSTOMER' | 'SUPPLIER'>('ALL');
   const [selectedCompany, setSelectedCompany] = useState<string>('ALL');
+
+  const partyFilterTabs: TabOption[] = useMemo(() => [
+    { id: 'ALL', label: 'All Parties', icon: Scale },
+    { id: 'CUSTOMER', label: 'Customers', icon: Users },
+    { id: 'SUPPLIER', label: 'Suppliers', icon: Truck },
+  ], []);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -81,12 +80,20 @@ export const PartyLedgerPageBase: React.FC = () => {
 
   const filteredRows = useMemo(() => {
     if (!data?.rows) return [];
-    if (!searchQuery.trim()) return data.rows;
-    const q = searchQuery.toLowerCase();
-    return data.rows.filter((r) => 
-      r.partyName.toLowerCase().includes(q) ||
-      (r.contact && r.contact.toLowerCase().includes(q))
-    );
+    const rows = !searchQuery.trim()
+      ? data.rows
+      : data.rows.filter((r) => {
+          const q = searchQuery.toLowerCase();
+          return (
+            r.partyName.toLowerCase().includes(q) ||
+            (r.contact && r.contact.toLowerCase().includes(q))
+          );
+        });
+    return rows.map((r, idx) => ({
+      ...r,
+      id: `${r.partyType}-${r.partyId || idx}`,
+      rowNo: idx + 1,
+    }));
   }, [data?.rows, searchQuery]);
 
   const exportToCSV = () => {
@@ -136,7 +143,253 @@ export const PartyLedgerPageBase: React.FC = () => {
     totalCredit: 0,
     totalCash: 0,
     netPending: 0,
+    totalCreditDue: 0,
+    totalAdvance: 0,
   };
+
+  const scenarioTotals = useMemo(() => {
+    const rowsList = data?.rows || [];
+    const fallbackCustomerCreditDue = rowsList
+      .filter((r) => r.partyType === 'CUSTOMER' && Number(r.pending || 0) > 0.001)
+      .reduce((acc, r) => acc + Number(r.pending || 0), 0);
+    const fallbackCustomerAdvance = rowsList
+      .filter((r) => r.partyType === 'CUSTOMER' && Number(r.pending || 0) < -0.001)
+      .reduce((acc, r) => acc + Math.abs(Number(r.pending || 0)), 0);
+    const fallbackSupplierCreditPayable = rowsList
+      .filter((r) => r.partyType === 'SUPPLIER' && Number(r.pending || 0) > 0.001)
+      .reduce((acc, r) => acc + Number(r.pending || 0), 0);
+    const fallbackSupplierAdvance = rowsList
+      .filter((r) => r.partyType === 'SUPPLIER' && Number(r.pending || 0) < -0.001)
+      .reduce((acc, r) => acc + Math.abs(Number(r.pending || 0)), 0);
+
+    return {
+      customerCreditDue: summary.customerCreditDue ?? fallbackCustomerCreditDue,
+      customerAdvance: summary.customerAdvance ?? fallbackCustomerAdvance,
+      supplierCreditPayable: summary.supplierCreditPayable ?? fallbackSupplierCreditPayable,
+      supplierAdvance: summary.supplierAdvance ?? fallbackSupplierAdvance,
+    };
+  }, [summary, data?.rows]);
+
+  const columns: ColumnDef<any>[] = useMemo(() => [
+    {
+      key: 'rowNo',
+      title: 'No',
+      width: '64px',
+      align: 'center',
+      sortable: true,
+      render: (val: number) => (
+        <span className="font-semibold text-gray-500 text-xs">{val}</span>
+      ),
+    },
+    {
+      key: 'partyName',
+      title: 'Party Name',
+      width: '200px',
+      sortable: true,
+      render: (_, row: any) => {
+        const isCust = row.partyType === 'CUSTOMER';
+        return (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/finance/party-ledger/${row.partyId}?type=${isCust ? 'customer' : 'supplier'}`);
+            }}
+            className="font-bold text-gray-900 hover:text-primary-700 hover:underline inline-flex items-center gap-1.5 text-left cursor-pointer text-xs"
+          >
+            <span className="truncate">{row.partyName}</span>
+            <ExternalLink className="w-3 h-3 text-gray-400 shrink-0" />
+          </button>
+        );
+      },
+    },
+    {
+      key: 'partyType',
+      title: 'Type',
+      width: '130px',
+      sortable: true,
+      render: (_, row: any) => {
+        const isCust = row.partyType === 'CUSTOMER';
+        return (
+          <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold uppercase border ${
+              isCust
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+            }`}
+          >
+            {isCust ? <Users className="w-3 h-3" /> : <Truck className="w-3 h-3" />}
+            <span>{isCust ? 'Customer' : 'Supplier'}</span>
+          </span>
+        );
+      },
+    },
+    {
+      key: 'creditPurchase',
+      title: 'Credit Purchase',
+      width: '145px',
+      align: 'right',
+      sortable: true,
+      render: (val: number) => (
+        <span className="font-mono font-medium text-gray-700 text-xs">
+          {Number(val) > 0 ? formatCurrency(val) : '-'}
+        </span>
+      ),
+    },
+    {
+      key: 'paymentForPurchase',
+      title: 'Payment for Purchase',
+      width: '175px',
+      align: 'right',
+      sortable: true,
+      render: (val: number) => (
+        <span className="font-mono font-medium text-gray-700 text-xs">
+          {Number(val) > 0 ? formatCurrency(val) : '-'}
+        </span>
+      ),
+    },
+    {
+      key: 'sale',
+      title: 'Sale',
+      width: '130px',
+      align: 'right',
+      sortable: true,
+      render: (val: number) => (
+        <span className="font-mono font-medium text-gray-700 text-xs">
+          {Number(val) > 0 ? formatCurrency(val) : '-'}
+        </span>
+      ),
+    },
+    {
+      key: 'credit',
+      title: 'Credit',
+      width: '120px',
+      align: 'right',
+      sortable: true,
+      render: (val: number) => (
+        <span className="font-mono font-medium text-gray-700 text-xs">
+          {Number(val) > 0 ? formatCurrency(val) : '-'}
+        </span>
+      ),
+    },
+    {
+      key: 'cash',
+      title: 'Cash Received / Paid',
+      width: '170px',
+      align: 'right',
+      sortable: true,
+      render: (val: number, row: any) => {
+        const isCust = row.partyType === 'CUSTOMER';
+        return Number(val) > 0 ? (
+          <span className={`font-mono font-bold text-xs ${isCust ? 'text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200' : 'text-gray-800'}`}>
+            {formatCurrency(val)}
+          </span>
+        ) : (
+          <span className="font-mono text-gray-300 text-xs">-</span>
+        );
+      },
+    },
+    {
+      key: 'pending',
+      title: 'Balance / Status',
+      width: '220px',
+      align: 'right',
+      sortable: true,
+      render: (val: number, row: any) => {
+        const pendingVal = Number(val || 0);
+        const isCust = row.partyType === 'CUSTOMER';
+        if (pendingVal > 0.001) {
+          return (
+            <span
+              className={`inline-block px-2 py-0.5 rounded border font-mono font-bold text-xs ${
+                isCust
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-rose-50 text-rose-800 border-rose-200'
+              }`}
+            >
+              {isCust ? 'To Receive: ' : 'To Pay: '}
+              {formatCurrency(pendingVal)}
+            </span>
+          );
+        }
+        if (pendingVal < -0.001) {
+          return (
+            <span
+              className={`inline-block px-2 py-0.5 rounded border font-mono font-bold text-xs ${
+                isCust
+                  ? 'bg-blue-50 text-blue-800 border-blue-200'
+                  : 'bg-indigo-50 text-indigo-800 border-indigo-200'
+              }`}
+            >
+              {isCust ? 'Cust Adv: ' : 'Supp Adv: '}
+              {formatCurrency(Math.abs(pendingVal))}
+            </span>
+          );
+        }
+        return (
+          <span className="inline-block px-2 py-0.5 rounded bg-gray-50 text-gray-500 border border-gray-200 font-semibold text-[11px]">
+            Settled
+          </span>
+        );
+      },
+    },
+    {
+      key: 'closingMonthEnd',
+      title: 'Month End',
+      width: '110px',
+      align: 'center',
+      sortable: true,
+      render: (val: number) => (
+        <span className="text-gray-500 font-mono text-xs">{val || 0}</span>
+      ),
+    },
+    {
+      key: 'date',
+      title: 'Date',
+      width: '120px',
+      sortable: true,
+      render: (val: string) => (
+        <span className="text-gray-600 font-mono text-[11px]">{val || '-'}</span>
+      ),
+    },
+    {
+      key: 'actions',
+      title: 'Action',
+      width: '190px',
+      align: 'center',
+      render: (_, row: any) => {
+        const isCust = row.partyType === 'CUSTOMER';
+        return (
+          <div className="flex items-center justify-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => {
+                setPaymentModalParty({
+                  id: row.partyId,
+                  name: row.partyName,
+                  type: isCust ? 'CUSTOMER' : 'SUPPLIER',
+                });
+                setIsRecordPaymentOpen(true);
+              }}
+              className="px-2.5 py-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-300 transition-colors cursor-pointer"
+              title={`Record ${isCust ? 'Receipt from' : 'Payment to'} ${row.partyName}`}
+            >
+              {isCust ? 'Receive' : 'Pay'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                navigate(`/finance/party-ledger/${row.partyId}?type=${isCust ? 'customer' : 'supplier'}`);
+              }}
+              className="px-2.5 py-1 text-[11px] font-bold text-primary-700 bg-primary-50 hover:bg-primary-100 rounded-lg border border-primary-200 transition-colors cursor-pointer"
+            >
+              Open Ledger
+            </button>
+          </div>
+        );
+      },
+    },
+  ], [navigate]);
 
   return (
     <DashboardLayout>
@@ -188,74 +441,94 @@ export const PartyLedgerPageBase: React.FC = () => {
           </div>
         </div>
 
-        {/* HERO BANNER: MASTER PENDING BALANCE (MATCHING GOOGLE SHEET TOP BLUE ROW) */}
-        <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-blue-300">
-                Net Overall Position (All Parties)
-              </span>
-              <div className="text-3xl sm:text-4xl md:text-5xl font-black font-mono tracking-tight mt-1">
-                {formatCurrency(summary.netPending)}
-              </div>
-              <p className="text-xs text-blue-200/80 mt-1">
-                {summary.netPending >= 0 
-                  ? 'Net positive balance across all customer accounts receivable and supplier payables.'
-                  : 'Net negative balance: Advance collections and advance supplier deposits exceed outstanding.'}
+        {/* TOP 4 SCENARIO KPI CARDS */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 select-none">
+          {/* 1. Customer Credit (To Receive) */}
+          <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
+            <div className="flex items-center justify-between text-emerald-800 text-xs font-bold uppercase tracking-wider">
+              <span>Customer Credit</span>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">TO RECEIVE</span>
+            </div>
+            <div className="mt-2.5">
+              <p className="text-xl sm:text-2xl font-black font-mono text-emerald-950 tracking-tight">
+                {formatCurrency(scenarioTotals.customerCreditDue)}
+              </p>
+              <p className="text-[11px] text-emerald-700 mt-0.5 font-medium">
+                Pending collection from customers
               </p>
             </div>
+          </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 border-t md:border-t-0 md:border-l border-white/10 pt-4 md:pt-0 md:pl-6 text-xs font-mono">
-              <div>
-                <span className="text-blue-300/70 block text-[11px] font-sans">Total Sales</span>
-                <strong className="text-emerald-400 text-sm">{formatCurrency(summary.totalSale)}</strong>
-              </div>
-              <div>
-                <span className="text-blue-300/70 block text-[11px] font-sans">Credit Purchase</span>
-                <strong className="text-blue-300 text-sm">{formatCurrency(summary.totalCreditPurchase)}</strong>
-              </div>
-              <div>
-                <span className="text-blue-300/70 block text-[11px] font-sans">Total Cash Received</span>
-                <strong className="text-white text-sm">{formatCurrency(summary.totalCash)}</strong>
-              </div>
+          {/* 2. Customer Advance (Held) */}
+          <div className="bg-blue-50/60 border border-blue-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
+            <div className="flex items-center justify-between text-blue-800 text-xs font-bold uppercase tracking-wider">
+              <span>Customer Advance</span>
+              <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black">HELD</span>
+            </div>
+            <div className="mt-2.5">
+              <p className="text-xl sm:text-2xl font-black font-mono text-blue-950 tracking-tight">
+                {formatCurrency(scenarioTotals.customerAdvance)}
+              </p>
+              <p className="text-[11px] text-blue-700 mt-0.5 font-medium">
+                Advance received from customers
+              </p>
+            </div>
+          </div>
+
+          {/* 3. Supplier Credit (To Pay) */}
+          <div className="bg-rose-50/60 border border-rose-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
+            <div className="flex items-center justify-between text-rose-800 text-xs font-bold uppercase tracking-wider">
+              <span>Supplier Credit</span>
+              <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">TO PAY</span>
+            </div>
+            <div className="mt-2.5">
+              <p className="text-xl sm:text-2xl font-black font-mono text-rose-950 tracking-tight">
+                {formatCurrency(scenarioTotals.supplierCreditPayable)}
+              </p>
+              <p className="text-[11px] text-rose-700 mt-0.5 font-medium">
+                Pending payment to suppliers
+              </p>
+            </div>
+          </div>
+
+          {/* 4. Supplier Advance (Prepaid) */}
+          <div className="bg-indigo-50/60 border border-indigo-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
+            <div className="flex items-center justify-between text-indigo-800 text-xs font-bold uppercase tracking-wider">
+              <span>Supplier Advance</span>
+              <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black">PREPAID</span>
+            </div>
+            <div className="mt-2.5">
+              <p className="text-xl sm:text-2xl font-black font-mono text-indigo-950 tracking-tight">
+                {formatCurrency(scenarioTotals.supplierAdvance)}
+              </p>
+              <p className="text-[11px] text-indigo-700 mt-0.5 font-medium">
+                Advance paid to suppliers
+              </p>
             </div>
           </div>
         </div>
 
-        {/* CONTROLS: TABS & SEARCH */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        {/* CONTROLS: ANIMATED FILTER SWITCH, COMPANY & SEARCH */}
+        <div className="bg-white/95 p-3 sm:p-3.5 rounded-2xl border border-gray-200/80 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            {/* Tabs */}
-            <div className="flex items-center gap-1.5 p-1 bg-gray-100 rounded-2xl w-fit">
-              {[
-                { id: 'ALL', label: 'All Parties' },
-                { id: 'CUSTOMER', label: 'Customers' },
-                { id: 'SUPPLIER', label: 'Suppliers' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id as any)}
-                  className={`px-4 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-                    activeTab === tab.id
-                      ? 'bg-white text-gray-900 shadow-sm'
-                      : 'text-gray-500 hover:text-gray-800'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            <PillTabs
+              tabs={partyFilterTabs}
+              activeId={activeTab}
+              onChange={(id) => setActiveTab(id as 'ALL' | 'CUSTOMER' | 'SUPPLIER')}
+              layoutId="party-ledger-filter-pill"
+              variant="emerald"
+              size="sm"
+            />
 
             {/* Company Filter Dropdown */}
-            <div className="flex items-center gap-1.5 bg-white border border-gray-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs">
-              <Building2 className="w-3.5 h-3.5 text-emerald-600" />
+            <div className="flex items-center gap-1.5 bg-gray-50 hover:bg-gray-100/80 border border-gray-200/80 rounded-full px-3.5 py-1.5 text-xs transition-colors">
+              <Building2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <select
                 value={selectedCompany}
                 onChange={(e) => setSelectedCompany(e.target.value)}
-                className="bg-transparent outline-none text-gray-700 text-xs font-semibold cursor-pointer"
+                className="bg-transparent outline-none text-gray-700 text-xs font-semibold cursor-pointer pr-1"
               >
-                <option value="ALL">🏢 All Companies</option>
+                <option value="ALL">All Companies</option>
                 {companies.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.code ? `[${c.code}] ` : ''}{c.name}
@@ -266,215 +539,70 @@ export const PartyLedgerPageBase: React.FC = () => {
           </div>
 
           {/* Search */}
-          <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <div className="relative w-full lg:w-72">
+            <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
               placeholder="Search by party name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white border border-gray-200 rounded-xl pl-9 pr-3 py-2 text-xs outline-none focus:border-primary-500 shadow-2xs font-medium"
+              className="w-full bg-gray-50 focus:bg-white border border-gray-200/80 rounded-full pl-9 pr-4 py-1.5 text-xs outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 font-medium transition-all"
             />
           </div>
         </div>
 
-        {/* MASTER SPREADSHEET TABLE (MATCHING GOOGLE SHEET COLUMNS) */}
-        <div className="bg-white border border-gray-200 rounded-3xl shadow-sm overflow-hidden">
-          {loading ? (
-            <div className="p-16 text-center">
-              <Loader2 className="w-8 h-8 animate-spin text-primary-600 mx-auto mb-2" />
-              <p className="text-xs text-gray-500">Loading party ledger records...</p>
-            </div>
-          ) : filteredRows.length === 0 ? (
-            <div className="p-16 text-center text-gray-500">
-              <AlertCircle className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-              <p className="text-xs font-semibold">No party ledger records found</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-blue-900 text-white text-[11px] font-bold uppercase tracking-wider">
-                    <th className="py-3.5 px-4 text-center w-12">No</th>
-                    <th className="py-3.5 px-4">Party Name</th>
-                    <th className="py-3.5 px-3">Type</th>
-                    <th className="py-3.5 px-3 text-right">Credit Purchase</th>
-                    <th className="py-3.5 px-3 text-right">Payment for Purchase</th>
-                    <th className="py-3.5 px-3 text-right">Sale</th>
-                    <th className="py-3.5 px-3 text-right">Credit</th>
-                    <th className="py-3.5 px-3 text-right" title="Cash Received from Customers or Paid to Suppliers">Cash Received / Paid</th>
-                    <th className="py-3.5 px-4 text-right">Pending</th>
-                    <th className="py-3.5 px-3 text-center">Month End</th>
-                    <th className="py-3.5 px-4">Date</th>
-                    <th className="py-3.5 px-3 text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {filteredRows.map((row: any, idx: number) => {
-                    const isCust = row.partyType === 'CUSTOMER';
-                    const pendingVal = Number(row.pending || 0);
-                    const isPositive = pendingVal > 0.001;
-                    const isNegative = pendingVal < -0.001;
-
-                    return (
-                      <tr 
-                        key={row.partyId || idx}
-                        className="hover:bg-blue-50/40 transition-colors"
-                      >
-                        {/* NO */}
-                        <td className="py-3 px-4 text-center font-bold text-gray-500">
-                          {idx + 1}
-                        </td>
-
-                        {/* PARTY NAME */}
-                        <td className="py-3 px-4 font-bold text-gray-900">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigate(`/finance/party-ledger/${row.partyId}?type=${isCust ? 'customer' : 'supplier'}`);
-                            }}
-                            className="hover:text-primary-700 hover:underline flex items-center gap-1.5 text-left cursor-pointer"
-                          >
-                            <span>{row.partyName}</span>
-                            <ExternalLink className="w-3 h-3 text-gray-400 shrink-0" />
-                          </button>
-                        </td>
-
-                        {/* TYPE */}
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold uppercase border ${
-                            isCust 
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
-                              : 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                          }`}>
-                            {isCust ? <Users className="w-3 h-3" /> : <Truck className="w-3 h-3" />}
-                            <span>{isCust ? 'Customer' : 'Supplier'}</span>
-                          </span>
-                        </td>
-
-                        {/* CREDIT PURCHASE */}
-                        <td className="py-3 px-3 text-right font-mono font-medium text-gray-700">
-                          {row.creditPurchase > 0 ? formatCurrency(row.creditPurchase) : '-'}
-                        </td>
-
-                        {/* PAYMENT FOR PURCHASE */}
-                        <td className="py-3 px-3 text-right font-mono font-medium text-gray-700">
-                          {row.paymentForPurchase > 0 ? formatCurrency(row.paymentForPurchase) : '-'}
-                        </td>
-
-                        {/* SALE */}
-                        <td className="py-3 px-3 text-right font-mono font-medium text-gray-700">
-                          {row.sale > 0 ? formatCurrency(row.sale) : '-'}
-                        </td>
-
-                        {/* CREDIT */}
-                        <td className="py-3 px-3 text-right font-mono font-medium text-gray-700">
-                          {row.credit > 0 ? formatCurrency(row.credit) : '-'}
-                        </td>
-
-                        {/* CASH / RECEIVED */}
-                        <td className="py-3 px-3 text-right font-mono font-bold">
-                          {row.cash > 0 ? (
-                            <span className={isCust ? 'text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200' : 'text-gray-800'}>
-                              {formatCurrency(row.cash)}
-                            </span>
-                          ) : (
-                            <span className="text-gray-300">-</span>
-                          )}
-                        </td>
-
-                        {/* PENDING (COLOR CODED LIKE GOOGLE SHEETS) */}
-                        <td className="py-3 px-4 text-right font-mono font-bold whitespace-nowrap">
-                          {isPositive ? (
-                            <span className="inline-block px-2 py-0.5 rounded bg-emerald-100/90 text-emerald-900 border border-emerald-300 text-xs">
-                              {formatCurrency(pendingVal)}
-                            </span>
-                          ) : isNegative ? (
-                            <span className="inline-block px-2 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-300 text-xs">
-                              {formatCurrency(pendingVal)}
-                            </span>
-                          ) : (
-                            <span className="text-gray-400">0.00</span>
-                          )}
-                        </td>
-
-                        {/* CLOSING MONTH END */}
-                        <td className="py-3 px-3 text-center text-gray-400 font-mono">
-                          {row.closingMonthEnd || 0}
-                        </td>
-
-                        {/* DATE */}
-                        <td className="py-3 px-4 text-gray-600 font-mono text-[11px] whitespace-nowrap">
-                          {row.date || '-'}
-                        </td>
-
-                        {/* ACTIONS */}
-                        <td className="py-3 px-3 text-center whitespace-nowrap">
-                          <div className="flex items-center justify-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPaymentModalParty({
-                                  id: row.partyId,
-                                  name: row.partyName,
-                                  type: isCust ? 'CUSTOMER' : 'SUPPLIER'
-                                });
-                                setIsRecordPaymentOpen(true);
-                              }}
-                              className="px-2.5 py-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-300 transition-colors cursor-pointer"
-                              title={`Record ${isCust ? 'Receipt from' : 'Payment to'} ${row.partyName}`}
-                            >
-                              {isCust ? 'Receive' : 'Pay'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigate(`/finance/party-ledger/${row.partyId}?type=${isCust ? 'customer' : 'supplier'}`);
-                              }}
-                              className="px-2.5 py-1 text-[11px] font-bold text-primary-700 bg-primary-50 hover:bg-primary-100 rounded-lg border border-primary-200 transition-colors cursor-pointer"
-                            >
-                              Open Ledger
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-
-                {/* SPREADSHEET FOOTER TOTALS */}
-                <tfoot>
-                  <tr className="bg-gray-100 border-t-2 border-gray-300 font-bold text-gray-900 text-xs">
-                    <td colSpan={3} className="py-3.5 px-4 text-right uppercase text-[11px] text-gray-600 font-black">
-                      Total:
-                    </td>
-                    <td className="py-3.5 px-3 text-right font-mono font-extrabold text-blue-900">
-                      {formatCurrency(summary.totalCreditPurchase)}
-                    </td>
-                    <td className="py-3.5 px-3 text-right font-mono font-extrabold text-blue-900">
-                      {formatCurrency(summary.totalPaymentForPurchase)}
-                    </td>
-                    <td className="py-3.5 px-3 text-right font-mono font-extrabold text-emerald-900">
-                      {formatCurrency(summary.totalSale)}
-                    </td>
-                    <td className="py-3.5 px-3 text-right font-mono font-extrabold text-gray-900">
-                      {formatCurrency(summary.totalCredit)}
-                    </td>
-                    <td className="py-3.5 px-3 text-right font-mono font-extrabold text-gray-900">
-                      {formatCurrency(summary.totalCash)}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono font-black text-sm whitespace-nowrap">
-                      <span className={summary.netPending < 0 ? 'text-rose-700' : 'text-emerald-800'}>
-                        {formatCurrency(summary.netPending)}
-                      </span>
-                    </td>
-                    <td colSpan={3}></td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          )}
-        </div>
+        {/* PARTY LEDGER REUSABLE TABLE */}
+        <CustomTable
+          columns={columns}
+          data={filteredRows}
+          loading={loading}
+          idField="id"
+          emptyText="No party ledger records found"
+          onRowClick={(row: any) => {
+            const isCust = row.partyType === 'CUSTOMER';
+            navigate(`/finance/party-ledger/${row.partyId}?type=${isCust ? 'customer' : 'supplier'}`);
+          }}
+          footerContent={
+            <tr className="bg-gray-50 border-t-2 border-gray-200 font-bold text-gray-900 text-xs">
+              <td colSpan={3} className="py-3.5 px-4 text-right uppercase text-[11px] text-gray-600 font-black">
+                Total:
+              </td>
+              <td className="py-3.5 px-4 text-right font-mono font-extrabold text-gray-900">
+                {formatCurrency(summary.totalCreditPurchase)}
+              </td>
+              <td className="py-3.5 px-4 text-right font-mono font-extrabold text-gray-900">
+                {formatCurrency(summary.totalPaymentForPurchase)}
+              </td>
+              <td className="py-3.5 px-4 text-right font-mono font-extrabold text-emerald-800">
+                {formatCurrency(summary.totalSale)}
+              </td>
+              <td className="py-3.5 px-4 text-right font-mono font-extrabold text-gray-900">
+                {formatCurrency(summary.totalCredit)}
+              </td>
+              <td className="py-3.5 px-4 text-right font-mono font-extrabold text-gray-900">
+                {formatCurrency(summary.totalCash)}
+              </td>
+              <td className="py-3.5 px-4 text-right font-mono font-bold text-xs whitespace-nowrap">
+                <div className="flex flex-col items-end gap-0.5">
+                  {Number(summary.totalCreditDue || 0) > 0.001 && (
+                    <span className="text-emerald-800">
+                      Due: {formatCurrency(summary.totalCreditDue)}
+                    </span>
+                  )}
+                  {Number(summary.totalAdvance || 0) > 0.001 && (
+                    <span className="text-blue-700">
+                      Adv: {formatCurrency(summary.totalAdvance)}
+                    </span>
+                  )}
+                  {Number(summary.totalCreditDue || 0) <= 0.001 && Number(summary.totalAdvance || 0) <= 0.001 && (
+                    <span className="text-gray-500">Settled</span>
+                  )}
+                </div>
+              </td>
+              <td colSpan={3}></td>
+            </tr>
+          }
+        />
 
         {/* ERP EXPORT MODAL */}
         <ERPExportModal

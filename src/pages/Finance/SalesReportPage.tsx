@@ -476,7 +476,6 @@ const SalesReportPageBase: React.FC = () => {
             else if (range === 'all') setTimePreset('all');
             else setTimePreset('');
           }}
-          onAnalyseClick={handlePrint}
         />
 
         {/* Row 3: Filter Pills + Search & Granular Controls */}

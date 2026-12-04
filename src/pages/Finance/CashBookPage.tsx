@@ -9,7 +9,6 @@ import {
   Calendar, 
   Search, 
   Download, 
-  Printer, 
   RefreshCw, 
   PlusCircle, 
   Settings, 
@@ -644,14 +643,6 @@ const CashBookPageBase: React.FC = () => {
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
             <span>Export CSV</span>
-          </button>
-
-          <button
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 bg-white border border-gray-200 hover:border-gray-300 text-gray-700 px-3.5 py-2 rounded-full text-xs font-semibold shadow-2xs transition-all cursor-pointer"
-          >
-            <Printer className="w-3.5 h-3.5 text-gray-500" />
-            <span>Print</span>
           </button>
 
           <button
