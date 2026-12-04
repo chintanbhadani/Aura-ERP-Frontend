@@ -709,48 +709,33 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
   const handleApplyImportedItems = (importedItems: any[], mode: 'replace' | 'append') => {
     if (!importedItems || importedItems.length === 0) return;
 
-    let itemsToProcess = importedItems;
-    let skippedCount = 0;
-    let clampedCount = 0;
+    let outOfStockCount = 0;
+    let exceededCount = 0;
+    let decimalErrorCount = 0;
 
     if (formikRef.current?.values?.type === 'SALES') {
-      const validItems: any[] = [];
       for (const item of importedItems) {
-        if (!item.productId) {
-          validItems.push(item);
-          continue;
-        }
+        if (!item.productId) continue;
         const prod = itemMasterOptions.find(p => p.id === item.productId);
         const originalQty = isEditMode
           ? Number(existingInvoice?.items?.find((it: any) => it.productId === item.productId)?.quantity || 0)
           : 0;
         const availableStock = Math.max(0, Number(prod?.quantity || 0) + (existingInvoice?.status === 'Submitted' ? originalQty : 0));
+        const qty = Number(item.quantity) || 1;
 
         if (availableStock <= 0) {
-          skippedCount++;
-          continue;
+          outOfStockCount++;
+        } else if (qty > availableStock) {
+          exceededCount++;
         }
 
-        let qty = Number(item.quantity) || 1;
-        if (qty > availableStock) {
-          qty = availableStock;
-          clampedCount++;
+        if (prod && !prod.allowDecimal && Math.abs(qty - Math.round(qty)) > 1e-6) {
+          decimalErrorCount++;
         }
-
-        validItems.push({
-          ...item,
-          quantity: qty
-        });
       }
-      itemsToProcess = validItems;
     }
 
-    if (itemsToProcess.length === 0) {
-      errorToast('No items could be added because all imported items are out of stock.');
-      return;
-    }
-
-    const formattedItems = itemsToProcess.map((item: any) => ({
+    const formattedItems = importedItems.map((item: any) => ({
       productId: item.productId || '',
       quantity: Number(item.quantity) || 1,
       unitPrice: Number(item.unitPrice) || 0,
@@ -773,10 +758,16 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
       }
     }
 
-    let toastMsg = `Successfully imported ${formattedItems.length} line item(s)`;
-    if (skippedCount > 0) toastMsg += ` (${skippedCount} out-of-stock skipped)`;
-    if (clampedCount > 0) toastMsg += ` (${clampedCount} clamped to stock limit)`;
-    successToast(toastMsg);
+    const issues: string[] = [];
+    if (outOfStockCount > 0) issues.push(`${outOfStockCount} out of stock`);
+    if (exceededCount > 0) issues.push(`${exceededCount} exceeding available stock`);
+    if (decimalErrorCount > 0) issues.push(`${decimalErrorCount} with disallowed decimals`);
+
+    if (issues.length > 0) {
+      errorToast(`Imported ${formattedItems.length} line item(s) — ${issues.join(', ')}. Fix highlighted rows before saving.`);
+    } else {
+      successToast(`Successfully imported ${formattedItems.length} line item(s)`);
+    }
   };
 
   const handleCancelInvoice = () => {
@@ -1671,9 +1662,21 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                         const qty = Number(item.quantity) || 0;
                                         const unitPrice = Number(item.unitPrice) || 0;
                                         const rowTotal = qty * unitPrice;
+                                        const rowProd = itemMasterOptions.find((o) => o.id === item.productId);
+                                        const rowOrigQty = isEditMode
+                                          ? Number(existingInvoice?.items?.find((it: any) => it.productId === item.productId)?.quantity || 0)
+                                          : 0;
+                                        const rowMaxAvail = values.type === 'SALES' && item.productId
+                                          ? Math.max(0, Number(rowProd?.quantity || 0) + (existingInvoice?.status === 'Submitted' ? rowOrigQty : 0))
+                                          : undefined;
+                                        const rowAllowDec = rowProd ? Boolean(rowProd.allowDecimal) : true;
+                                        const rowHasIssue = !isReadOnly && Boolean(item.productId) && (
+                                          (rowMaxAvail !== undefined && (rowMaxAvail <= 0 || qty > rowMaxAvail)) ||
+                                          (!rowAllowDec && Math.abs(qty - Math.round(qty)) > 1e-6)
+                                        );
 
                                         return (
-                                          <tr key={index} className="hover:bg-gray-50/50 transition-colors">
+                                          <tr key={index} className={rowHasIssue ? 'bg-rose-50/60 hover:bg-rose-50/80 transition-colors' : 'hover:bg-gray-50/50 transition-colors'}>
                                             <td className="py-2.5 px-3 text-center text-xs font-mono text-gray-400 border-r border-gray-200 shrink-0">
                                               {index + 1}
                                             </td>
@@ -1690,7 +1693,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                                           ? Number(existingInvoice?.items?.find((it: any) => it.productId === o.id)?.quantity || 0)
                                                           : 0;
                                                         const available = Number(o.quantity || 0) + (existingInvoice?.status === 'Submitted' ? originalQty : 0);
-                                                        return available > 0;
+                                                        return available > 0 || o.id === item.productId;
                                                       })
                                                     : itemMasterOptions
                                                 }
@@ -1949,6 +1952,21 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                                         <span className={maxAvailable === 0 ? 'text-rose-600 font-bold' : 'text-slate-700 font-bold'}>
                                                           {maxAvailable} {itemProd?.uom || item.uom || 'Pcs'}
                                                         </span>
+                                                      </div>
+                                                    )}
+                                                    {!isReadOnly && maxAvailable !== undefined && maxAvailable <= 0 && (
+                                                      <div className="mt-1 text-[10px] font-bold text-rose-700 leading-tight px-0.5">
+                                                        Out of stock (0 available)
+                                                      </div>
+                                                    )}
+                                                    {!isReadOnly && maxAvailable !== undefined && maxAvailable > 0 && qty > maxAvailable && (
+                                                      <div className="mt-1 text-[10px] font-bold text-rose-700 leading-tight px-0.5">
+                                                        Requested {qty}, only {maxAvailable} in stock
+                                                      </div>
+                                                    )}
+                                                    {!isReadOnly && !isDecimalAllowed && Math.abs(qty - Math.round(qty)) > 1e-6 && (
+                                                      <div className="mt-1 text-[10px] font-bold text-rose-700 leading-tight px-0.5">
+                                                        Whole numbers only
                                                       </div>
                                                     )}
                                                   </div>

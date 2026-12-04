@@ -298,9 +298,14 @@ export const InvoiceItemsBulkUploadModal: React.FC<InvoiceItemsBulkUploadModalPr
               : Number(matchedProd.selling_price || matchedProd.price || 0);
           }
 
+          const warnings: string[] = [];
           if (invoiceType === 'SALES' && (matchedProd.quantity ?? 0) < qtyNum) {
-            warning = `Low stock: ${matchedProd.quantity ?? 0} available (${qtyNum} requested)`;
+            warnings.push(`Low stock: ${matchedProd.quantity ?? 0} available (${qtyNum} requested)`);
           }
+          if (!matchedProd.allowDecimal && Math.abs(qtyNum - Math.round(qtyNum)) > 1e-6) {
+            warnings.push(`Decimals not allowed for "${matchedProd.name}"`);
+          }
+          warning = warnings.join(' • ');
 
           items.push({
             id: `item-${idx}-${Date.now()}`,
