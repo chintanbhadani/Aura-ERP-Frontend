@@ -36,6 +36,8 @@ import { CompanyList } from './pages/Master/CompanyList';
 import { CompanyFormPage } from './pages/Master/CompanyFormPage';
 import { MachineList } from './pages/Master/MachineList';
 import { ProductMasterList } from './pages/Master/ProductMasterList';
+import { ExpenseMasterList } from './pages/Master/ExpenseMasterList';
+import { ExpenseMasterFormPage } from './pages/Master/ExpenseMasterFormPage';
 import { UserManagementList } from './pages/Master/UserManagementList';
 import { UserFormPage } from './pages/Master/UserFormPage';
 import { RoleManagementList } from './pages/UserManagement/RoleManagementList';
@@ -179,6 +181,9 @@ function App() {
         <Route path="/companies/:id" element={<CompanyFormPage />} />
         <Route path="/master/machines" element={<MachineList />} />
         <Route path="/master/skus" element={<ProductMasterList />} />
+        <Route path="/master/expense-types" element={<ExpenseMasterList />} />
+        <Route path="/master/expense-types/new" element={<ExpenseMasterFormPage />} />
+        <Route path="/master/expense-types/:id" element={<ExpenseMasterFormPage />} />
         
         {/* User & Role Management Routes */}
         <Route path="/users" element={<UserManagementList />} />
@@ -247,7 +252,7 @@ function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </MaintenanceGuard>
-      <ToastContainer position="top-right" autoClose={4000} hideProgressBar={false} newestOnTop closeOnClick pauseOnHover />
+      <ToastContainer position="bottom-right" autoClose={4000} hideProgressBar={false} newestOnTop closeOnClick pauseOnHover />
     </Router>
   );
 }

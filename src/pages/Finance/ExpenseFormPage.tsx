@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
-import { ERPFormHeader, ERPFormPageLayout } from '../../components/ERPForm';
+import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar, type SidebarAttachmentItem } from '../../components/ERPForm';
 import { FormCommentsAndActivity, triggerActivityRefresh } from '../../components/FormCommentsAndActivity';
 import { useSelector } from 'react-redux';
 import { 
@@ -13,6 +13,7 @@ import {
   fetchExpenseDescriptions,
   createExpenseDescription,
   fetchCompanies,
+  uploadFile,
   type Expense,
   type ExpenseDescriptionOption,
   type Company
@@ -23,8 +24,6 @@ import { TextFieldComponent, ReusableAutocomplete } from '../../components/input
 import { 
   Receipt, 
   Trash2, 
-  Tag, 
-  Share2, 
   Calendar,
   Wallet,
   FileText,
@@ -62,8 +61,9 @@ const ExpenseFormPageBase: React.FC = () => {
   const [descriptions, setDescriptions] = useState<ExpenseDescriptionOption[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [tags, setTags] = useState<string[]>(['EXPENSE', 'FINANCE']);
-  const [newTagInput, setNewTagInput] = useState('');
-  const [showTagInput, setShowTagInput] = useState(false);
+  const [attachments, setAttachments] = useState<SidebarAttachmentItem[]>([]);
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -74,16 +74,20 @@ const ExpenseFormPageBase: React.FC = () => {
     date: string;
     description: string;
     amount: number | string;
+    paymentType: string;
     notes: string;
     companyId: string;
+    imageUrl: string;
     createdAt?: string;
     updatedAt?: string;
   }>({
     date: new Date().toISOString().split('T')[0],
     description: '',
     amount: '',
+    paymentType: 'CASH',
     notes: '',
     companyId: '',
+    imageUrl: '',
   });
 
   useEffect(() => {
@@ -110,6 +114,7 @@ const ExpenseFormPageBase: React.FC = () => {
       setDescriptions(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Failed to load expense descriptions:', err);
+      setDescriptions([]);
     }
   };
 
@@ -143,11 +148,19 @@ const ExpenseFormPageBase: React.FC = () => {
           date: dateStr,
           description: data.description || '',
           amount: Number(data.amount || 0),
+          paymentType: (data as any).paymentType || 'CASH',
           notes: data.notes || '',
           companyId: data.companyId || '',
+          imageUrl: data.imageUrl || '',
           createdAt: data.createdAt,
           updatedAt: data.updatedAt,
         });
+        if (data.tags) {
+          setTags(data.tags.split(',').map((t: string) => t.trim()).filter(Boolean));
+        }
+        if (Array.isArray(data.attachments)) {
+          setAttachments(data.attachments);
+        }
       }
     } catch (err) {
       console.error('Failed to load expense details:', err);
@@ -157,30 +170,49 @@ const ExpenseFormPageBase: React.FC = () => {
     }
   };
 
-  const handleAddTag = () => {
-    if (newTagInput.trim()) {
-      const tagUpper = newTagInput.trim().toUpperCase();
-      if (!tags.includes(tagUpper)) {
-        setTags([...tags, tagUpper]);
-      }
-      setNewTagInput('');
-      setShowTagInput(false);
-    }
-  };
-
-  const handleRemoveTag = (tagToRemove: string) => {
-    setTags(tags.filter(t => t !== tagToRemove));
+  const getInitials = (text?: string) => {
+    const clean = (text || '').trim();
+    if (!clean) return 'EX';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return clean.slice(0, 2).toUpperCase();
   };
 
   const handleSubmit = async (values: any, { setSubmitting, resetForm }: any) => {
     try {
       setSubmitting(true);
+
+      let finalImageUrl = values.imageUrl || null;
+      if (selectedImageFile) {
+        setUploadingMedia(true);
+        try {
+          const uploadRes = await uploadFile(selectedImageFile);
+          finalImageUrl = uploadRes.url;
+        } finally {
+          setUploadingMedia(false);
+        }
+      }
+
+      const finalAttachments: { name: string; url: string }[] = [];
+      for (const att of attachments) {
+        if (att.isNewFile && att.file) {
+          const uploadRes = await uploadFile(att.file);
+          finalAttachments.push({ name: att.name, url: uploadRes.url });
+        } else {
+          finalAttachments.push({ name: att.name, url: att.url });
+        }
+      }
+
       const payload = {
         date: values.date,
         description: values.description.trim(),
         amount: Number(values.amount),
+        paymentType: values.paymentType || 'CASH',
         notes: values.notes ? values.notes.trim() : null,
         companyId: values.companyId || null,
+        imageUrl: finalImageUrl,
+        attachments: finalAttachments,
+        tags: tags.join(','),
       };
 
       if (isEditMode && id) {
@@ -190,7 +222,10 @@ const ExpenseFormPageBase: React.FC = () => {
           ...(updated || {}),
           date: values.date,
           amount: Number(updated?.amount ?? values.amount),
+          imageUrl: updated?.imageUrl ?? (finalImageUrl || ''),
         };
+        setSelectedImageFile(null);
+        setAttachments(finalAttachments);
         setInitialValues(newVals);
         resetForm({ values: newVals });
         triggerActivityRefresh('Expense', id);
@@ -287,115 +322,43 @@ const ExpenseFormPageBase: React.FC = () => {
               />
             }
             sidebar={
-              <div className="space-y-4">
-                {/* Meta details card */}
-                <div className="bg-white border border-gray-200/90 rounded-2xl p-4 space-y-3.5 shadow-2xs">
-                  <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">
-                    Expense Information
-                  </h3>
-
-                  {/* Assigned To */}
-                  <div className="text-xs space-y-1 border-b border-gray-100 pb-2.5">
-                    <span className="text-gray-400 font-medium">Logged By</span>
-                    <p className="font-semibold text-gray-800">
-                      {user?.name || user?.username || 'Administrator'}
-                    </p>
-                  </div>
-
-                  {/* Currency Reference */}
-                  <div className="text-xs space-y-1 border-b border-gray-100 pb-2.5">
-                    <span className="text-gray-400 font-medium">Currency</span>
-                    <p className="font-semibold text-gray-800">
-                      {symbol} (Base Currency)
-                    </p>
-                  </div>
-
-                  {/* Tags */}
-                  <div className="space-y-2 border-b border-gray-100 pb-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-gray-500 font-medium flex items-center gap-1.5">
-                        <Tag className="w-3.5 h-3.5 text-gray-400" />
-                        Tags
+              <ERPFormSidebar
+                imageUrl={values.imageUrl}
+                imageAlt={values.description || 'Expense Receipt'}
+                initials={getInitials(values.description)}
+                uploadingImage={uploadingMedia}
+                onImageSelect={(file, previewUrl) => {
+                  setSelectedImageFile(file);
+                  setFieldValue('imageUrl', previewUrl);
+                }}
+                onImageRemove={() => {
+                  setSelectedImageFile(null);
+                  setFieldValue('imageUrl', '');
+                }}
+                attachments={attachments}
+                onAddAttachment={(att) => setAttachments((prev) => [...prev, att])}
+                onRemoveAttachment={(idx) => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                tags={tags}
+                onAddTag={(newTag) => {
+                  if (!tags.includes(newTag)) setTags([...tags, newTag]);
+                }}
+                onRemoveTag={(tagToRemove) => setTags((prev) => prev.filter((t) => t !== tagToRemove))}
+                shareSuccessMessage="Expense link copied"
+                extraMeta={
+                  <div className="space-y-2 border-t border-gray-100 pt-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-400 font-medium">Logged By</span>
+                      <span className="font-semibold text-gray-800">
+                        {user?.name || user?.username || 'Administrator'}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowTagInput(true)}
-                        className="text-primary-700 font-semibold text-xs hover:underline cursor-pointer"
-                      >
-                        + Add Tag
-                      </button>
                     </div>
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {tags.map((t, idx) => (
-                        <span 
-                          key={idx} 
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-gray-100 text-gray-700 border border-gray-200"
-                        >
-                          {t}
-                          <button 
-                            type="button" 
-                            onClick={() => handleRemoveTag(t)} 
-                            className="hover:text-red-500 cursor-pointer ml-0.5"
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-400 font-medium">Currency</span>
+                      <span className="font-semibold text-gray-800">{symbol} (Base)</span>
                     </div>
-                    {showTagInput && (
-                      <div className="flex items-center gap-1 pt-1">
-                        <input
-                          type="text"
-                          value={newTagInput}
-                          onChange={(e) => setNewTagInput(e.target.value)}
-                          onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag())}
-                          placeholder="Tag name..."
-                          className="w-full text-xs px-2 py-1 border border-gray-300 rounded focus:outline-none focus:border-primary-500"
-                        />
-                        <button 
-                          type="button" 
-                          onClick={handleAddTag} 
-                          className="px-2 py-1 bg-primary text-white rounded text-xs"
-                        >
-                          Add
-                        </button>
-                      </div>
-                    )}
                   </div>
-
-                  {/* Share Link */}
-                  <div className="flex items-center justify-between text-xs pt-0.5">
-                    <span className="text-gray-500 font-medium flex items-center gap-1.5">
-                      <Share2 className="w-3.5 h-3.5 text-gray-400" />
-                      Share
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(window.location.href);
-                        successToast('Link copied to clipboard');
-                      }}
-                      className="text-primary-700 font-semibold text-xs hover:underline cursor-pointer"
-                    >
-                      Copy Link
-                    </button>
-                  </div>
-                </div>
-
-                {/* Activity & Comments disabled per design rules
-                {isEditMode && id && (
-                  <FormCommentsAndActivity
-                    entityType="Expense"
-                    entityId={id}
-                    createdByName={user?.name || user?.username || 'Admin'}
-                    createdAt={initialValues.createdAt || 'recently'}
-                    lastEditedByName={user?.name || user?.username || 'Admin'}
-                    lastEditedAt={initialValues.updatedAt || initialValues.createdAt || 'recently'}
-                    currentUser={user}
-                  />
-                )}
-                */}
-              </div>
+                }
+              />
             }
           >
             {/* MAIN DETAILS FORM CARD */}
@@ -419,7 +382,7 @@ const ExpenseFormPageBase: React.FC = () => {
               {/* Form Fields Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Operating Company */}
-                <div className="md:col-span-2">
+                <div>
                   <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                     <Building2 className="w-3.5 h-3.5 text-emerald-600" />
                     Operating Company
@@ -439,6 +402,31 @@ const ExpenseFormPageBase: React.FC = () => {
                   </select>
                 </div>
 
+                {/* Payment Method / Type */}
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                    <Wallet className="w-3.5 h-3.5 text-emerald-600" />
+                    Payment Type
+                  </label>
+                  <select
+                    name="paymentType"
+                    value={values.paymentType || 'CASH'}
+                    onChange={(e) => setFieldValue('paymentType', e.target.value)}
+                    className="w-full text-xs px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:border-primary-500 font-medium bg-white"
+                  >
+                    <option value="CASH">Cash Settlement</option>
+                    <option value="BANK">Bank Transfer / Cheque</option>
+                    <option value="MOBILE_MONEY">Airtel / MTN Mobile Money</option>
+                  </select>
+                  <p className="mt-1 text-[10px] text-gray-500 leading-tight">
+                    {values.paymentType === 'MOBILE_MONEY'
+                      ? 'Deducted from Airtel / Mobile Money balance in Cash Book.'
+                      : values.paymentType === 'BANK'
+                        ? 'Deducted from Bank balance in Cash Book.'
+                        : 'Deducted from Cash at Store in Cash Book.'}
+                  </p>
+                </div>
+
                 {/* Date */}
                 <TextFieldComponent
                   name="date"
@@ -454,19 +442,37 @@ const ExpenseFormPageBase: React.FC = () => {
                   placeholder="0.00"
                 />
 
-                {/* Description (Autocomplete + Creatable) */}
+                {/* Description (Autocomplete + Creatable from Expense Master) */}
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5">
-                    Description <span className="text-red-500">*</span>
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                      Description <span className="text-red-500">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/master/expense-types')}
+                      className="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer"
+                    >
+                      Manage Expense Master →
+                    </button>
+                  </div>
                   <ReusableAutocomplete
                     keyName="description"
                     compareKey="description"
                     label=""
-                    placeholder="Search or type description (e.g. FUEL, TRANSPORT, LUNCH, BODA)..."
+                    placeholder="Select or type expense type..."
                     options={descriptions}
                     getOptionLabel={(opt) => typeof opt === 'string' ? opt : opt?.description || opt?.name || ''}
                     creatable
+                    forcePopupIcon
+                    onChange={(selectedVal: any) => {
+                      const descStr = String(typeof selectedVal === 'string' ? selectedVal : selectedVal?.description || selectedVal?.name || '').toLowerCase();
+                      if (/airtel|mobile\s*money|momo/.test(descStr)) {
+                        setFieldValue('paymentType', 'MOBILE_MONEY');
+                      } else if (/bank\s*transfer|bank\s*charge/.test(descStr)) {
+                        setFieldValue('paymentType', 'BANK');
+                      }
+                    }}
                     onCreate={async (newDescName) => {
                       try {
                         const created = await createExpenseDescription(newDescName);

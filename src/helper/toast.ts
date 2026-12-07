@@ -1,40 +1,33 @@
-import { toast } from "react-toastify";
+import { toast, type ToastOptions } from "react-toastify";
+
+const DEFAULT_TOAST_OPTIONS: ToastOptions = {
+  position: "bottom-right",
+  closeOnClick: true,
+  pauseOnHover: true,
+  draggable: true,
+  closeButton: true,
+  style: {
+    borderBottom: "none",
+  },
+};
 
 export const successToast = (message: string) => {
   return toast.success(message, {
-    autoClose: 5000, // Adjust the time as needed
-    closeOnClick: true,
-    pauseOnHover: true,
-    draggable: true,
-    closeButton: true, // Ensure closeButton is enabled
-    style: {
-      borderBottom: "none",
-    },
+    ...DEFAULT_TOAST_OPTIONS,
+    autoClose: 5000,
   });
 };
 
 export const errorToast = (message: string) => {
   return toast.error(message, {
-    autoClose: 3000, // Adjust the time as needed
-    closeOnClick: true,
-    pauseOnHover: true,
-    draggable: true,
-    closeButton: true, // Ensure closeButton is enabled
-    style: {
-      borderBottom: "none",
-    },
+    ...DEFAULT_TOAST_OPTIONS,
+    autoClose: 3000,
   });
 };
 
 export const infoToast = (message: string) => {
   return toast.info(message, {
+    ...DEFAULT_TOAST_OPTIONS,
     autoClose: 4000,
-    closeOnClick: true,
-    pauseOnHover: true,
-    draggable: true,
-    closeButton: true,
-    style: {
-      borderBottom: "none",
-    },
   });
 };

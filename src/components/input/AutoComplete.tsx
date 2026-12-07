@@ -34,6 +34,7 @@ export interface ReusableAutocompleteProps<T> {
   loading?: boolean;
   onChange?: (value: T | T[] | null) => void;
   creatable?: boolean;
+  forcePopupIcon?: boolean | 'auto';
   onCreate?: (inputValue: string) => Promise<T | void> | T | void;
   startIcon?: React.ReactNode;
   renderOption?: (props: React.HTMLAttributes<HTMLLIElement>, option: T, state?: any) => React.ReactNode;
@@ -66,6 +67,7 @@ export const ReusableAutocomplete = <T extends { id?: string | number }>({
   onChange,
   compareKey = 'id',
   creatable = false,
+  forcePopupIcon,
   onCreate,
   startIcon,
   renderOption,
@@ -280,6 +282,7 @@ export const ReusableAutocomplete = <T extends { id?: string | number }>({
         clearOnBlur
         handleHomeEndKeys
         freeSolo={creatable}
+        forcePopupIcon={forcePopupIcon !== undefined ? forcePopupIcon : (creatable ? true : 'auto')}
         filterOptions={customFilterOptions}
         inputValue={inputValue}
         onInputChange={(_, val, reason) => {
@@ -504,6 +507,7 @@ export const StandaloneAutocomplete = <T extends Record<string, any>>({
   filterOptions?: (options: T[], state: FilterOptionsState<T>) => T[];
   sx?: any;
   creatable?: boolean;
+  forcePopupIcon?: boolean | 'auto';
   onCreate?: (inputValue: string) => Promise<T | void> | T | void;
   noOptionsText?: React.ReactNode;
   startIcon?: React.ReactNode;

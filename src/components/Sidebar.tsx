@@ -166,7 +166,8 @@ const navItems: NavItem[] = [
       ModuleName.MASTER_DATA,
       ModuleName.SUPPLIERS,
       ModuleName.CLIENTS,
-      ModuleName.INVENTORY_PRODUCTS
+      ModuleName.INVENTORY_PRODUCTS,
+      ModuleName.EXPENSES
     ],
     children: [
       { name: 'Item Group', href: '/master/categories', icon: FolderTree, moduleName: ModuleName.MASTER_DATA, requiredPermission: Permission.LIST },
@@ -177,6 +178,7 @@ const navItems: NavItem[] = [
       { name: 'Units', href: '/master/units', icon: Ruler, moduleName: ModuleName.MASTER_DATA, requiredPermission: Permission.LIST },
       { name: 'Company', href: '/master/companies', icon: Building2, moduleName: ModuleName.MASTER_DATA, requiredPermission: Permission.LIST },
       { name: 'Item Master', href: '/master/skus', icon: Tags, moduleName: ModuleName.INVENTORY_PRODUCTS, requiredPermission: Permission.LIST },
+      { name: 'Expense Master', href: '/master/expense-types', icon: Wallet, moduleName: ModuleName.EXPENSES, requiredPermission: Permission.LIST },
     ]
   },
 ];

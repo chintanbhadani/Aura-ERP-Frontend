@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
-import { ERPFormHeader, ERPFormPageLayout } from '../../components/ERPForm';
+import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar, type SidebarAttachmentItem } from '../../components/ERPForm';
 import { FormCommentsAndActivity, triggerActivityRefresh } from '../../components/FormCommentsAndActivity';
 import WithAuth from '../../components/WithAuth';
 import { ModuleName, Permission } from '../../helper/constants';
@@ -21,10 +21,7 @@ import {
   ArrowLeft, 
   Printer, 
   Plus, 
-  Share2, 
-  Paperclip, 
   UserPlus, 
-  Tag, 
   Loader2, 
   MoreHorizontal, 
   FolderTree
@@ -42,11 +39,10 @@ const CategoryFormPageBase: React.FC = () => {
   const isEditMode = Boolean(id && id !== 'new');
 
   const [loading, setLoading] = useState(isEditMode);
-  const [assignedTo, setAssignedTo] = useState(user?.name || user?.username || 'Administrator');
+  const [assignedTo] = useState(user?.name || user?.username || 'Administrator');
   const [tags, setTags] = useState<string[]>(['ITEM GROUP']);
-  const [newTagInput, setNewTagInput] = useState('');
-  const [showTagInput, setShowTagInput] = useState(false);
-  const [attachments, setAttachments] = useState<{ name: string; url: string }[]>([]);
+  const [attachments, setAttachments] = useState<SidebarAttachmentItem[]>([]);
+  const [imageUrl, setImageUrl] = useState('');
 
   const formikRef = useRef<any>(null);
 
@@ -86,19 +82,12 @@ const CategoryFormPageBase: React.FC = () => {
     }
   };
 
-  const handleAddTag = () => {
-    if (newTagInput.trim()) {
-      const tagUpper = newTagInput.trim().toUpperCase();
-      if (!tags.includes(tagUpper)) {
-        setTags([...tags, tagUpper]);
-      }
-      setNewTagInput('');
-      setShowTagInput(false);
-    }
-  };
-
-  const handleRemoveTag = (tagToRemove: string) => {
-    setTags(tags.filter(t => t !== tagToRemove));
+  const getInitials = (text?: string) => {
+    const clean = (text || '').trim();
+    if (!clean) return 'IG';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return clean.slice(0, 2).toUpperCase();
   };
 
   const handleSubmit = async (values: any, { setSubmitting, resetForm }: any) => {
@@ -206,110 +195,35 @@ const CategoryFormPageBase: React.FC = () => {
             <div className="flex flex-col lg:flex-row gap-6 items-start">
               
               {/* LEFT META SIDEBAR PANEL */}
-              <div className="w-full lg:w-[280px] shrink-0 space-y-4">
-                <div className="bg-white border border-gray-200/90 rounded-2xl p-5 space-y-4 shadow-2xs">
-                  
-                  {/* Assigned To */}
-                  <div className="flex items-center justify-between text-xs py-1 border-b border-gray-100 pb-3">
-                    <span className="text-gray-500 font-medium flex items-center gap-2">
-                      <UserPlus className="w-3.5 h-3.5 text-gray-400" />
-                      Assigned To
-                    </span>
-                    <span className="font-semibold text-emerald-700 hover:underline cursor-pointer">
-                      {assignedTo}
-                    </span>
-                  </div>
-
-                  {/* Attachments */}
-                  <div className="space-y-2 py-1 border-b border-gray-100 pb-3">
-                    <div className="flex items-center justify-between text-xs">
+              <div className="w-full lg:w-72 shrink-0">
+                <ERPFormSidebar
+                  imageUrl={imageUrl}
+                  imageAlt={values.name || 'Item Group'}
+                  initials={getInitials(values.name)}
+                  onImageSelect={(_file, previewUrl) => setImageUrl(previewUrl)}
+                  onImageRemove={() => setImageUrl('')}
+                  attachments={attachments}
+                  onAddAttachment={(att) => {
+                    setAttachments((prev) => [...prev, att]);
+                    successToast('Attachment uploaded');
+                  }}
+                  onRemoveAttachment={(idx) => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                  tags={tags}
+                  onAddTag={(newTag) => {
+                    if (!tags.includes(newTag)) setTags([...tags, newTag]);
+                  }}
+                  onRemoveTag={(tagToRemove) => setTags((prev) => prev.filter((t) => t !== tagToRemove))}
+                  shareSuccessMessage="Link copied to clipboard"
+                  extraMeta={
+                    <div className="flex items-center justify-between border-t border-gray-100 pt-3">
                       <span className="text-gray-500 font-medium flex items-center gap-2">
-                        <Paperclip className="w-3.5 h-3.5 text-gray-400" />
-                        Attachments
+                        <UserPlus className="w-3.5 h-3.5 text-gray-400" />
+                        Assigned To
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const input = document.createElement('input');
-                          input.type = 'file';
-                          input.onchange = (e: any) => {
-                            const file = e.target.files?.[0];
-                            if (file) {
-                              setAttachments(prev => [...prev, { name: file.name, url: URL.createObjectURL(file) }]);
-                              successToast('Attachment uploaded');
-                            }
-                          };
-                          input.click();
-                        }}
-                        className="text-emerald-700 font-semibold text-xs hover:underline cursor-pointer"
-                      >
-                        + Upload
-                      </button>
+                      <span className="font-semibold text-emerald-700">{assignedTo}</span>
                     </div>
-                    {attachments.map((att, idx) => (
-                      <div key={idx} className="text-xs text-gray-700 truncate font-medium bg-gray-50 p-1.5 rounded border border-gray-100">
-                        {att.name}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Tags */}
-                  <div className="space-y-2 py-1 border-b border-gray-100 pb-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-gray-500 font-medium flex items-center gap-2">
-                        <Tag className="w-3.5 h-3.5 text-gray-400" />
-                        Tags
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowTagInput(true)}
-                        className="text-emerald-700 font-semibold text-xs hover:underline cursor-pointer"
-                      >
-                        + Add Tag
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {tags.map((t, idx) => (
-                        <span key={idx} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-gray-100 text-gray-700 border border-gray-200">
-                          {t}
-                          <button type="button" onClick={() => handleRemoveTag(t)} className="hover:text-red-500 cursor-pointer">×</button>
-                        </span>
-                      ))}
-                    </div>
-                    {showTagInput && (
-                      <div className="flex items-center gap-1 pt-1">
-                        <input
-                          type="text"
-                          value={newTagInput}
-                          onChange={(e) => setNewTagInput(e.target.value)}
-                          onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag())}
-                          placeholder="Tag name..."
-                          className="w-full text-xs px-2 py-1 border border-gray-300 rounded focus:outline-none focus:border-emerald-500"
-                        />
-                        <button type="button" onClick={handleAddTag} className="px-2 py-1 bg-emerald-600 text-white rounded text-xs">Add</button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Share Link */}
-                  <div className="flex items-center justify-between text-xs pt-1">
-                    <span className="text-gray-500 font-medium flex items-center gap-2">
-                      <Share2 className="w-3.5 h-3.5 text-gray-400" />
-                      Share
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(window.location.href);
-                        successToast('Link copied to clipboard');
-                      }}
-                      className="text-emerald-700 font-semibold text-xs hover:underline cursor-pointer"
-                    >
-                      Copy Link
-                    </button>
-                  </div>
-
-                </div>
+                  }
+                />
               </div>
 
               {/* RIGHT MAIN DETAILS CARD */}

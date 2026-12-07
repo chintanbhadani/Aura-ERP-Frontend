@@ -178,7 +178,7 @@ const CashBookPageBase: React.FC = () => {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [search, setSearch] = useState('');
-  const [onlyActiveDays, setOnlyActiveDays] = useState(false);
+  const [onlyActiveDays, setOnlyActiveDays] = useState(true);
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
 
   // Pagination state (default 20 records)
@@ -495,7 +495,11 @@ const CashBookPageBase: React.FC = () => {
         cashSale: acc.cashSale + (d.cashSale || 0),
         receivedCreditSale: acc.receivedCreditSale + (d.receivedCreditSale || 0),
         cashPurchase: acc.cashPurchase + (d.cashPurchase || 0),
+        bankPurchase: (acc.bankPurchase || 0) + (d.bankPurchase || 0),
+        mobileMoneyPurchase: (acc.mobileMoneyPurchase || 0) + (d.mobileMoneyPurchase || 0),
         cashExpense: acc.cashExpense + (d.cashExpense || 0),
+        bankExpense: (acc.bankExpense || 0) + (d.bankExpense || 0),
+        mobileMoneyExpense: (acc.mobileMoneyExpense || 0) + (d.mobileMoneyExpense || 0),
         cashPaymentForPurchase: acc.cashPaymentForPurchase + (d.cashPaymentForPurchase || 0),
         mobileMoneyPaymentForPurchase: (acc.mobileMoneyPaymentForPurchase || 0) + (d.mobileMoneyPaymentForPurchase || 0),
         cashInBank: acc.cashInBank + (d.cashInBank || 0),
@@ -509,7 +513,11 @@ const CashBookPageBase: React.FC = () => {
         cashSale: 0,
         receivedCreditSale: 0,
         cashPurchase: 0,
+        bankPurchase: 0,
+        mobileMoneyPurchase: 0,
         cashExpense: 0,
+        bankExpense: 0,
+        mobileMoneyExpense: 0,
         cashPaymentForPurchase: 0,
         mobileMoneyPaymentForPurchase: 0,
         cashInBank: 0,
@@ -534,7 +542,13 @@ const CashBookPageBase: React.FC = () => {
     return {
       storeCash: last7.map(d => d.closingBalance),
       bank: last7.map(d => d.cashInBank - d.cashOutFromBank),
-      airtel: last7.map(d => (d.mobileMoneySale || 0) - (d.mobileMoneyPaymentForPurchase || 0)),
+      airtel: last7.map(d =>
+        (d.mobileMoneySale || 0) +
+        (d.mobileMoneyCustomerIn || 0) -
+        (d.mobileMoneyPurchase || 0) -
+        (d.mobileMoneyExpense || 0) -
+        (d.mobileMoneyPaymentForPurchase || 0)
+      ),
       receivable: last7.map(d => d.creditSale),
       payable: last7.map(d => d.cashPurchase),
     };
@@ -1039,8 +1053,14 @@ const CashBookPageBase: React.FC = () => {
                         </td>
 
                         {/* Cash Expense */}
-                        <td className={`py-3 px-3 text-right bg-rose-50/30 ${row.cashExpense > 0 ? 'text-rose-700 font-bold' : 'text-gray-300'}`}>
-                          {formatNum(row.cashExpense)}
+                        <td className={`py-3 px-3 text-right bg-rose-50/30 ${row.cashExpense > 0 || (row.mobileMoneyExpense && row.mobileMoneyExpense > 0) || (row.bankExpense && row.bankExpense > 0) ? 'text-rose-700 font-bold' : 'text-gray-300'}`}>
+                          <div>{formatNum(row.cashExpense)}</div>
+                          {row.mobileMoneyExpense && row.mobileMoneyExpense > 0 ? (
+                            <div className="text-[10px] font-bold text-purple-700">-{formatNum(row.mobileMoneyExpense)} Airtel</div>
+                          ) : null}
+                          {row.bankExpense && row.bankExpense > 0 ? (
+                            <div className="text-[10px] font-bold text-blue-700">-{formatNum(row.bankExpense)} Bank</div>
+                          ) : null}
                         </td>
 
                         {/* Cash Payment For Purchase */}

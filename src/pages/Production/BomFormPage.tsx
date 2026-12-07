@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Formik, Form, type FormikProps } from 'formik';
 import * as Yup from 'yup';
-import { ERPFormHeader, ERPFormPageLayout } from '../../components/ERPForm';
+import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar, type SidebarAttachmentItem } from '../../components/ERPForm';
 import { FormCard } from '../../components/FormCard';
 import WithAuth from '../../components/WithAuth';
 import { ModuleName, Permission } from '../../helper/constants';
@@ -18,12 +18,9 @@ import {
   Trash2, 
   Package, 
   Sliders,
-  Paperclip, 
   Tag, 
-  Share2, 
   Calculator,
   FileSpreadsheet,
-  ExternalLink,
   CheckCircle2,
   CheckCircle,
   Box,
@@ -85,10 +82,8 @@ const BomFormPageBase: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'details' | 'composition' | 'costing' | 'notes'>('details');
   const [dirty, setDirty] = useState(false);
   const [tags, setTags] = useState<string[]>(['MANUFACTURING', 'PET-STRAP']);
-  const [newTagInput, setNewTagInput] = useState('');
-  const [showAddTag, setShowAddTag] = useState(false);
-  const [attachments, setAttachments] = useState<{ name: string; url: string; file?: File }[]>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [attachments, setAttachments] = useState<SidebarAttachmentItem[]>([]);
+  const [imageUrl, setImageUrl] = useState('');
   const formikRef = useRef<FormikProps<any>>(null);
 
   const [productionOrders, setProductionOrders] = useState<ProductionOrderOption[]>([]);
@@ -893,18 +888,12 @@ const BomFormPageBase: React.FC = () => {
     setDirty(true);
   };
 
-  // Add Tag
-  const handleAddTag = () => {
-    if (newTagInput.trim() && !tags.includes(newTagInput.trim().toUpperCase())) {
-      setTags(prev => [...prev, newTagInput.trim().toUpperCase()]);
-      setNewTagInput('');
-      setShowAddTag(false);
-    }
-  };
-
-  // Remove Tag
-  const handleRemoveTag = (tagToRemove: string) => {
-    setTags(prev => prev.filter(t => t !== tagToRemove));
+  const getInitials = (text?: string) => {
+    const clean = (text || '').trim();
+    if (!clean) return 'BM';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return clean.slice(0, 2).toUpperCase();
   };
 
   return (
@@ -953,160 +942,42 @@ const BomFormPageBase: React.FC = () => {
         />
       }
       sidebar={
-        <div className="space-y-5">
-          {/* ICON / PREVIEW CARD */}
-          <div className="bg-white rounded-2xl border border-gray-200/80 p-5 shadow-2xs text-center space-y-3">
-            <div className="w-24 h-24 mx-auto rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center font-black text-2xl shadow-md border-4 border-white">
-              BM
-            </div>
-            <div>
-              <Tooltip title={formData.finishedGoodName || 'Untitled BOM Product'} arrow placement="top">
-                <h4 className="font-extrabold text-sm text-gray-900 truncate cursor-default">
-                  {formData.finishedGoodName || 'Untitled BOM Product'}
-                </h4>
-              </Tooltip>
-              <p className="text-xs text-emerald-700 font-bold mt-0.5">{formData.bomNumber || (isEdit ? '' : 'Auto-generated on save')}</p>
-            </div>
-            <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
-              <span>Batch Size:</span>
-              <span className="font-extrabold text-gray-900">{formData.batchQuantity} {formData.uom}</span>
-            </div>
-            {formData.productionOrderNo && (
-              <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-xs">
-                <span className="text-gray-500 font-medium">Linked PO:</span>
-                <span className="font-black text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">{formData.productionOrderNo}</span>
+        <ERPFormSidebar
+          imageUrl={imageUrl}
+          imageAlt={formData.finishedGoodName || 'BOM'}
+          initials={getInitials(formData.finishedGoodName)}
+          onImageSelect={(_file, previewUrl) => setImageUrl(previewUrl)}
+          onImageRemove={() => setImageUrl('')}
+          attachments={attachments}
+          onAddAttachment={(att) => {
+            setAttachments(prev => [...prev, att]);
+            setDirty(true);
+          }}
+          onRemoveAttachment={(index) => {
+            setAttachments(prev => prev.filter((_, i) => i !== index));
+            setDirty(true);
+          }}
+          tags={tags}
+          onAddTag={(newTag) => {
+            if (!tags.includes(newTag)) setTags(prev => [...prev, newTag]);
+          }}
+          onRemoveTag={(tagToRemove) => setTags(prev => prev.filter(t => t !== tagToRemove))}
+          shareSuccessMessage="BOM page link copied to clipboard"
+          extraMeta={
+            <div className="space-y-2 border-t border-gray-100 pt-3">
+              <div className="flex items-center justify-between text-xs text-gray-500">
+                <span>Batch Size:</span>
+                <span className="font-extrabold text-gray-900">{formData.batchQuantity} {formData.uom}</span>
               </div>
-            )}
-          </div>
-
-          {/* ATTACHMENTS & TAGS CARD */}
-          <div className="bg-white rounded-2xl border border-gray-200/80 p-4 shadow-2xs space-y-4 text-xs">
-            {/* Attachments */}
-            <div>
-              <div className="flex items-center justify-between font-bold text-gray-700 mb-2">
-                <span className="flex items-center gap-1.5">
-                  <Paperclip className="w-3.5 h-3.5 text-gray-500" />
-                  Attachments {attachments.length > 0 && `(${attachments.length})`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="text-emerald-700 hover:underline font-bold text-[11px] cursor-pointer"
-                >
-                  + Upload
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => {
-                    const files = e.target.files;
-                    if (!files || files.length === 0) return;
-                    const newItems = Array.from(files).map(f => ({
-                      name: f.name,
-                      url: URL.createObjectURL(f),
-                      file: f
-                    }));
-                    setAttachments(prev => [...prev, ...newItems]);
-                    setDirty(true);
-                    e.target.value = '';
-                  }}
-                />
-              </div>
-              {attachments.length === 0 ? (
-                <p className="text-[11px] text-gray-400">No technical spec documents attached.</p>
-              ) : (
-                <div className="space-y-1.5 mt-2">
-                  {attachments.map((att, index) => (
-                    <div key={index} className="flex items-center justify-between bg-gray-50 border border-gray-200 px-2.5 py-1.5 rounded-xl text-[11px] text-gray-700 font-medium">
-                      <a
-                        href={att.url || '#'}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="truncate hover:text-emerald-700 hover:underline flex items-center gap-1.5 max-w-[170px]"
-                        title={att.name}
-                      >
-                        <Paperclip className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span className="truncate">{att.name}</span>
-                        {att.url && att.url !== '#' && <ExternalLink className="w-3 h-3 text-gray-400 shrink-0" />}
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAttachments(prev => prev.filter((_, i) => i !== index));
-                          setDirty(true);
-                        }}
-                        className="text-gray-400 hover:text-red-600 font-bold pl-1 cursor-pointer"
-                        title="Remove attachment"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
+              {formData.productionOrderNo && (
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-500 font-medium">Linked PO:</span>
+                  <span className="font-black text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">{formData.productionOrderNo}</span>
                 </div>
               )}
             </div>
-
-            {/* Tags */}
-            <div className="pt-3 border-t border-gray-100">
-              <div className="flex items-center justify-between font-bold text-gray-700 mb-2">
-                <span className="flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5 text-gray-500" />
-                  Tags
-                </span>
-                <button 
-                  type="button" 
-                  onClick={() => setShowAddTag(!showAddTag)}
-                  className="text-emerald-700 hover:underline font-bold text-[11px] cursor-pointer"
-                >
-                  + Add Tag
-                </button>
-              </div>
-
-              {showAddTag && (
-                <div className="flex gap-1 mb-2">
-                  <input
-                    type="text"
-                    placeholder="Enter tag..."
-                    value={newTagInput}
-                    onChange={e => setNewTagInput(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleAddTag())}
-                    className="w-full bg-gray-50 border border-gray-300 rounded px-2 py-0.5 text-xs outline-none"
-                  />
-                  <button type="button" onClick={handleAddTag} className="px-2 py-0.5 bg-emerald-600 text-white rounded font-bold text-[10px]">Add</button>
-                </div>
-              )}
-
-              <div className="flex flex-wrap gap-1.5">
-                {tags.map(t => (
-                  <span key={t} className="inline-flex items-center gap-1 px-2 py-0.5 bg-gray-100 text-gray-700 font-bold rounded text-[10px] border border-gray-200">
-                    {t}
-                    <button type="button" onClick={() => handleRemoveTag(t)} className="text-gray-400 hover:text-red-600">✕</button>
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Share Link */}
-            <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
-              <span className="flex items-center gap-1.5 font-bold text-gray-700">
-                <Share2 className="w-3.5 h-3.5 text-gray-500" />
-                Share
-              </span>
-              <button 
-                type="button" 
-                onClick={() => {
-                  navigator.clipboard.writeText(window.location.href);
-                  successToast('BOM page link copied to clipboard');
-                }}
-                className="text-emerald-700 hover:underline font-bold text-[11px] cursor-pointer"
-              >
-                Copy Link
-              </button>
-            </div>
-          </div>
-        </div>
+          }
+        />
       }
     >
       {/* MAIN FORM CONTENT CARD WITH TABS */}

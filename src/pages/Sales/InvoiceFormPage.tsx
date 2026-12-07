@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { useNavigate, useParams, useLocation, useSearchParams, Link } from 'react-router-dom';
 import { Formik, Form, FieldArray } from 'formik';
 import * as Yup from 'yup';
-import { ERPFormHeader, ERPFormPageLayout } from '../../components/ERPForm';
+import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar } from '../../components/ERPForm';
 import { StatusBadge } from '../../components/StatusBadge';
 import { 
   cancelInvoice,
@@ -34,15 +34,8 @@ import {
   CheckCircle2, 
   Printer, 
   Copy, 
-  Share2, 
-  Paperclip, 
-  Tag, 
-  Camera, 
-  ChevronDown, 
   Download,
-  Check,
   X,
-  ExternalLink,
   Layers,
   TrendingUp,
   FileEdit,
@@ -201,10 +194,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
   const [pendingCompanyName, setPendingCompanyName] = useState('');
   const [pendingItemIndex, setPendingItemIndex] = useState<number | null>(null);
 
-  const [copiedLink, setCopiedLink] = useState(false);
   const [tags, setTags] = useState<string[]>(['DIRECT SALE', 'AURA ERP']);
-  const [newTagInput, setNewTagInput] = useState('');
-  const [showAddTag, setShowAddTag] = useState(false);
   const [receiptImage, setReceiptImage] = useState<string | null>(null);
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [attachments, setAttachments] = useState<{ name: string; url: string; file?: File; isNewFile?: boolean }[]>([]);
@@ -546,21 +536,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(window.location.href);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
     successToast('Invoice link copied to clipboard');
-  };
-
-  const handleAddTag = () => {
-    if (newTagInput.trim() && !tags.includes(newTagInput.trim().toUpperCase())) {
-      setTags([...tags, newTagInput.trim().toUpperCase()]);
-      setNewTagInput('');
-      setShowAddTag(false);
-    }
-  };
-
-  const handleRemoveTag = (t: string) => {
-    setTags(tags.filter(item => item !== t));
   };
 
   const initialValues = useMemo(() => {
@@ -1186,212 +1162,49 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
               <div className="flex flex-col xl:flex-row gap-6 items-start">
 
                 {/* LEFT META SIDEBAR PANEL (~300px) */}
-                <div className="w-full xl:w-72 shrink-0 space-y-6">
-
-                  {/* Image Avatar Box Card matching Item Master */}
-                  <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-xs p-2">
-                    <div className="relative group w-full h-56 rounded-xl overflow-hidden cursor-pointer border border-gray-100 bg-gray-50/80 flex items-center justify-center">
-                      {receiptImage ? (
-                        <img 
-                          src={receiptImage} 
-                          alt="Invoice Slip" 
-                          className="w-full h-full object-contain p-1.5 rounded-xl" 
-                        />
-                      ) : (
-                        <div className="w-full h-full rounded-xl bg-gray-100/70 flex items-center justify-center text-4xl font-semibold text-gray-400 select-none">
-                          {getInvoiceInitials()}
+                <div className="w-full xl:w-72 shrink-0">
+                  <ERPFormSidebar
+                    imageUrl={receiptImage}
+                    imageAlt="Invoice Slip"
+                    initials={getInvoiceInitials()}
+                    onImageSelect={(file, previewUrl) => {
+                      setSelectedImageFile(file);
+                      setReceiptImage(previewUrl);
+                      successToast(`Selected invoice slip "${file.name}"`);
+                    }}
+                    onImageRemove={() => {
+                      setSelectedImageFile(null);
+                      setReceiptImage(null);
+                    }}
+                    attachments={attachments}
+                    onAddAttachment={(newAtt) => {
+                      setAttachments((prev) => [...prev, newAtt]);
+                      successToast(`Added attachment "${newAtt.name}"`);
+                    }}
+                    onRemoveAttachment={(idx) => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                    tags={tags}
+                    onAddTag={(newTag) => {
+                      if (!tags.includes(newTag)) setTags([...tags, newTag]);
+                    }}
+                    onRemoveTag={(tag) => setTags((prev) => prev.filter((item) => item !== tag))}
+                    onShareClick={handleCopyLink}
+                    extraMeta={
+                      <div className="space-y-2.5 border-t border-gray-100 pt-3 text-gray-500">
+                        <div className="flex justify-between">
+                          <span>Created By:</span>
+                          <span className="font-semibold text-gray-800">Administrator</span>
                         </div>
-                      )}
-
-                      {/* Hover Overlay with "Change ▾" Trigger */}
-                      <label className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center justify-center cursor-pointer rounded-xl backdrop-blur-[1px]">
-                        <span className="bg-white/95 hover:bg-white text-gray-800 text-xs font-bold px-3.5 py-2 rounded-lg shadow-md flex items-center gap-1.5 transition-transform scale-95 group-hover:scale-100 select-none">
-                          <Camera className="w-3.5 h-3.5 text-gray-600" />
-                          Change
-                          <ChevronDown className="w-3 h-3 text-gray-600" />
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (!file) return;
-                            setSelectedImageFile(file);
-                            const previewUrl = URL.createObjectURL(file);
-                            setReceiptImage(previewUrl);
-                            successToast(`Selected invoice slip "${file.name}"`);
-                          }}
-                        />
-                      </label>
-
-                      {/* Quick Remove Button on Hover */}
-                      {receiptImage && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            e.preventDefault();
-                            setSelectedImageFile(null);
-                            setReceiptImage(null);
-                          }}
-                          className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white p-1.5 rounded-full shadow-md transition-all opacity-0 group-hover:opacity-100 z-30 cursor-pointer"
-                          title="Remove Image"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Attachments & Tags Card */}
-                  <div className="bg-white border border-gray-200 rounded-2xl shadow-xs p-5 space-y-4">
-                    {/* Attachments line */}
-                    <div className="space-y-2 pb-3 border-b border-gray-100">
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2 text-gray-600 font-semibold">
-                          <Paperclip className="w-4 h-4 text-gray-400" />
-                          <span>Attachments</span>
+                        <div className="flex justify-between items-center">
+                          <span>Status:</span>
+                          <StatusBadge status={values.status || 'Draft'} size="xs" />
                         </div>
-                        <label className="text-emerald-700 font-bold hover:underline cursor-pointer flex items-center gap-1">
-                          <span>+ Upload</span>
-                          <input
-                            type="file"
-                            className="hidden"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              const newAtt = {
-                                name: file.name,
-                                url: URL.createObjectURL(file),
-                                file: file,
-                                isNewFile: true
-                              };
-                              setAttachments(prev => [...prev, newAtt]);
-                              successToast(`Added attachment "${file.name}"`);
-                            }}
-                          />
-                        </label>
+                        <div className="flex justify-between">
+                          <span>Last Updated:</span>
+                          <span className="font-semibold text-gray-800">Just now</span>
+                        </div>
                       </div>
-
-                      {attachments.length > 0 && (
-                        <div className="space-y-1.5 pt-1">
-                          {attachments.map((att, idx) => (
-                            <div key={idx} className="flex items-center justify-between bg-gray-50 border border-gray-200 px-2.5 py-1.5 rounded-xl text-[11px] text-gray-700 font-medium">
-                              <a 
-                                href={att.url} 
-                                target="_blank" 
-                                rel="noopener noreferrer" 
-                                className="truncate hover:text-emerald-700 hover:underline flex items-center gap-1 max-w-[170px]"
-                                title={att.name}
-                              >
-                                <span className="truncate">{att.name}</span>
-                                {att.url !== '#' && <ExternalLink className="w-3 h-3 text-gray-400 shrink-0" />}
-                              </a>
-                              <button 
-                                type="button" 
-                                onClick={() => {
-                                  setAttachments(prev => prev.filter((_, i) => i !== idx));
-                                }} 
-                                className="text-gray-400 hover:text-red-600 font-bold pl-1 cursor-pointer"
-                                title="Remove attachment"
-                              >
-                                ×
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Tags line */}
-                    <div className="space-y-2 pb-3 border-b border-gray-100">
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2 text-gray-600 font-semibold">
-                          <Tag className="w-4 h-4 text-gray-400" />
-                          <span>Tags</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setShowAddTag(!showAddTag)}
-                          className="text-emerald-700 font-bold hover:underline cursor-pointer"
-                        >
-                          + Add Tag
-                        </button>
-                      </div>
-
-                      {showAddTag && (
-                        <div className="flex items-center gap-1.5 mt-2">
-                          <input
-                            type="text"
-                            placeholder="Tag name..."
-                            value={newTagInput}
-                            onChange={(e) => setNewTagInput(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag())}
-                            className="w-full text-xs px-2.5 py-1 bg-gray-50 border border-gray-200 rounded-md outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleAddTag}
-                            className="px-2 py-1 bg-emerald-600 text-white rounded-md text-xs font-bold cursor-pointer"
-                          >
-                            Add
-                          </button>
-                        </div>
-                      )}
-
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-gray-100 text-gray-700 text-[11px] font-bold"
-                          >
-                            {tag}
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveTag(tag)}
-                              className="hover:text-red-500 cursor-pointer"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Share line */}
-                    <div className="flex items-center justify-between text-xs pt-1">
-                      <div className="flex items-center gap-2 text-gray-600 font-semibold">
-                        <Share2 className="w-4 h-4 text-gray-400" />
-                        <span>Share</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleCopyLink}
-                        className="text-emerald-700 font-bold hover:underline cursor-pointer flex items-center gap-1"
-                      >
-                        {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : null}
-                        {copiedLink ? 'Copied' : 'Copy Link'}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Audit Metadata Card */}
-                  <div className="bg-white border border-gray-200 rounded-2xl shadow-xs p-5 space-y-2.5 text-xs text-gray-500">
-                    <div className="flex justify-between">
-                      <span>Created By:</span>
-                      <span className="font-semibold text-gray-800">Administrator</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span>Status:</span>
-                      <StatusBadge status={values.status || 'Draft'} size="xs" />
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Last Updated:</span>
-                      <span className="font-semibold text-gray-800">Just now</span>
-                    </div>
-                  </div>
-
+                    }
+                  />
                 </div>
 
                 {/* RIGHT MAIN PANEL WITH TABS */}
@@ -1597,10 +1410,10 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                   name="transactionCharge"
                                   label={`${
                                     values.paymentType === 'MOBILE_MONEY'
-                                      ? 'Mobile Money Charge'
+                                      ? 'Airtel / Mobile Money Charge'
                                       : values.paymentType === 'BANK'
                                         ? 'Bank Transfer Charge'
-                                        : 'Bank / MoMo Charge'
+                                        : 'Bank / Airtel Money Charge'
                                   } (${currency?.symbol || 'USh'})`}
                                   type="number"
                                   min="0"
@@ -1609,7 +1422,11 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                   disabled={isReadOnly}
                                 />
                                 <p className="mt-1 text-[10px] text-gray-500 leading-tight">
-                                  Logged automatically in Expenses on Submit; does not change invoice total.
+                                  {values.paymentType === 'MOBILE_MONEY'
+                                    ? 'Logged automatically in Expenses & deducted from Airtel / Mobile Money balance on Submit; does not change invoice total.'
+                                    : values.paymentType === 'BANK'
+                                      ? 'Logged automatically in Expenses & deducted from Bank balance on Submit; does not change invoice total.'
+                                      : 'Logged automatically in Expenses & deducted from Bank / Airtel Money balance on Submit; does not change invoice total.'}
                                 </p>
                               </div>
                             )}
@@ -2128,7 +1945,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                               Number(values.transactionCharge || 0) > 0 && (
                                 <div className="pt-2 border-t border-dashed border-gray-200 flex justify-between items-center text-[11px] text-rose-700 font-semibold">
                                   <span>
-                                    {values.paymentType === 'MOBILE_MONEY' ? 'Mobile Money Charge' : 'Bank Transfer Charge'} (Expense)
+                                    {values.paymentType === 'MOBILE_MONEY' ? 'Airtel / Mobile Money Charge' : 'Bank Transfer Charge'} (Expense)
                                   </span>
                                   <span className="font-mono">{format(Number(values.transactionCharge))}</span>
                                 </div>

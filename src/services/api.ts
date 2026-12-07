@@ -984,6 +984,9 @@ export interface Expense {
   notes?: string | null;
   companyId?: string | null;
   company?: Company;
+  imageUrl?: string | null;
+  attachments?: { name: string; url: string }[] | null;
+  tags?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -1011,6 +1014,56 @@ export const fetchExpenseById = async (id: string): Promise<Expense> => {
   return response.data;
 };
 
+export interface ExpenseMasterItem {
+  id: string;
+  description: string;
+  imageUrl?: string | null;
+  attachments?: { name: string; url: string }[] | null;
+  tags?: string | null;
+  createdAt?: string;
+  usageCount?: number;
+}
+
+export const fetchExpenseMasterList = async (search?: string): Promise<ExpenseMasterItem[]> => {
+  const response = await dataService.get('/expenses/master', {
+    params: search ? { search } : undefined,
+  });
+  return response.data;
+};
+
+export const fetchExpenseMasterById = async (id: string): Promise<ExpenseMasterItem> => {
+  const response = await dataService.get(`/expenses/master/${id}`);
+  return response.data;
+};
+
+export interface ExpenseMasterPayload {
+  description: string;
+  imageUrl?: string | null;
+  attachments?: { name: string; url: string }[] | null;
+  tags?: string | null;
+}
+
+export const createExpenseMasterItem = async (
+  payload: string | ExpenseMasterPayload
+): Promise<ExpenseMasterItem> => {
+  const body = typeof payload === 'string' ? { description: payload } : payload;
+  const response = await dataService.post('/expenses/master', body);
+  return response.data;
+};
+
+export const updateExpenseMasterItem = async (
+  id: string,
+  payload: string | ExpenseMasterPayload
+): Promise<ExpenseMasterItem> => {
+  const body = typeof payload === 'string' ? { description: payload } : payload;
+  const response = await dataService.put(`/expenses/master/${id}`, body);
+  return response.data;
+};
+
+export const deleteExpenseMasterItem = async (id: string): Promise<void> => {
+  await dataService.delete(`/expenses/master/${id}`);
+};
+
 export const fetchExpenseDescriptions = async (): Promise<ExpenseDescriptionOption[]> => {
   const response = await dataService.get('/expenses/descriptions');
   return response.data;
@@ -1021,12 +1074,12 @@ export const createExpenseDescription = async (description: string): Promise<Exp
   return response.data;
 };
 
-export const createExpense = async (data: { date?: string; description: string; amount: number; paymentType?: string; notes?: string }): Promise<Expense> => {
+export const createExpense = async (data: { date?: string; description: string; amount: number; paymentType?: string; notes?: string | null; companyId?: string | null; imageUrl?: string | null; attachments?: { name: string; url: string }[] | null; tags?: string | null }): Promise<Expense> => {
   const response = await dataService.post('/expenses', data);
   return response.data;
 };
 
-export const updateExpense = async (id: string, data: { date?: string; description: string; amount: number; paymentType?: string; notes?: string }): Promise<Expense> => {
+export const updateExpense = async (id: string, data: { date?: string; description: string; amount: number; paymentType?: string; notes?: string | null; companyId?: string | null; imageUrl?: string | null; attachments?: { name: string; url: string }[] | null; tags?: string | null }): Promise<Expense> => {
   const response = await dataService.put(`/expenses/${id}`, data);
   return response.data;
 };
@@ -1601,7 +1654,11 @@ export interface CashBookDay {
   cashSale: number;
   receivedCreditSale: number;
   cashPurchase: number;
+  bankPurchase?: number;
+  mobileMoneyPurchase?: number;
   cashExpense: number;
+  bankExpense?: number;
+  mobileMoneyExpense?: number;
   cashPaymentForPurchase: number;
   mobileMoneyPaymentForPurchase?: number;
   bankPaymentForPurchase?: number;
@@ -1639,7 +1696,11 @@ export interface CashBookSummary {
     cashSale: number;
     receivedCreditSale: number;
     cashPurchase: number;
+    bankPurchase?: number;
+    mobileMoneyPurchase?: number;
     cashExpense: number;
+    bankExpense?: number;
+    mobileMoneyExpense?: number;
     cashPaymentForPurchase: number;
     mobileMoneyPaymentForPurchase?: number;
     bankPaymentForPurchase?: number;

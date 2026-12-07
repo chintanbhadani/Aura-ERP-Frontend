@@ -6,7 +6,7 @@ import * as Yup from 'yup';
 import Autocomplete from '@mui/material/Autocomplete';
 import TextField from '@mui/material/TextField';
 import { TextFieldComponent, SelectOutlinedField } from '../../components/input/index';
-import { ERPFormHeader, ERPFormPageLayout, ERPFormConnections } from '../../components/ERPForm';
+import { ERPFormHeader, ERPFormPageLayout, ERPFormConnections, ERPFormSidebar, type SidebarAttachmentItem } from '../../components/ERPForm';
 import { PurchaseOrderPrintModal } from '../../components/PurchaseOrderPrintModal';
 import { FormCommentsAndActivity, triggerActivityRefresh } from '../../components/FormCommentsAndActivity';
 import WithAuth from '../../components/WithAuth';
@@ -36,11 +36,8 @@ import {
   ChevronDown, 
   ChevronUp,
   UserPlus, 
-  Paperclip, 
-  Share2, 
   Heart, 
   MessageSquare, 
-  ExternalLink, 
   Plus, 
   Trash2,
   X,
@@ -99,11 +96,10 @@ const PurchaseOrderFormPageBase: React.FC = () => {
   // Left Sidebar Interactive States
   const [assignedTo, setAssignedTo] = useState(currentUserName);
   const [showAssignModal, setShowAssignModal] = useState(false);
-  const [attachments, setAttachments] = useState<{ name: string; url: string }[]>([]);
+  const [attachments, setAttachments] = useState<SidebarAttachmentItem[]>([]);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [tags, setTags] = useState<string[]>(['PURCHASE', 'BUYING']);
-  const [newTagInput, setNewTagInput] = useState('');
-  const [showTagInput, setShowTagInput] = useState(false);
+  const [imageUrl, setImageUrl] = useState('');
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
   const [following, setFollowing] = useState(false);
@@ -438,9 +434,7 @@ const PurchaseOrderFormPageBase: React.FC = () => {
     setShowMRPickerModal(true);
   };
 
-  const handleAttachmentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleAttachmentFile = async (file: File) => {
     setUploadingAttachment(true);
     try {
       const res = await uploadFile(file);
@@ -452,6 +446,14 @@ const PurchaseOrderFormPageBase: React.FC = () => {
     } finally {
       setUploadingAttachment(false);
     }
+  };
+
+  const getInitials = (text?: string) => {
+    const clean = (text || '').trim();
+    if (!clean) return 'PO';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return clean.slice(0, 2).toUpperCase();
   };
 
   const handleFinalSubmit = async () => {
@@ -867,158 +869,68 @@ const PurchaseOrderFormPageBase: React.FC = () => {
         />
       }
       sidebar={
-        <div className="space-y-6">
-          {/* Quick Meta Controls Card */}
-          <div className="bg-white border border-gray-200 rounded-3xl p-6 space-y-4 text-xs shadow-sm">
-            
-            {/* Assigned To */}
-            <div className="flex items-center justify-between font-semibold">
-              <span className="text-gray-500 flex items-center gap-2">
-                <UserPlus className="w-4 h-4 text-gray-400" /> Assigned To
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowAssignModal(!showAssignModal)}
-                className="text-primary-600 font-bold hover:underline cursor-pointer"
-              >
-                {assignedTo ? assignedTo : '+ Add'}
-              </button>
-            </div>
-            {showAssignModal && (
-              <div className="p-2 bg-gray-50 border border-gray-200 rounded-xl space-y-1 animate-in fade-in">
-                {['Harsh Thakkar', 'Jaydeep Dhakan', 'Administrator', 'System User'].map((u) => (
-                  <button
-                    key={u}
-                    type="button"
-                    onClick={() => {
-                      setAssignedTo(u);
-                      setShowAssignModal(false);
-                      setIsFormDirty(true);
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white text-gray-700 text-xs transition-colors font-medium cursor-pointer"
-                  >
-                    {u}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Attachments */}
-            <div className="flex items-center justify-between font-semibold">
-              <span className="text-gray-500 flex items-center gap-2">
-                <Paperclip className="w-4 h-4 text-gray-400" /> Attachments
-              </span>
-              <label className="text-primary-600 font-bold hover:underline cursor-pointer">
-                {uploadingAttachment ? 'Uploading...' : '+ Upload'}
-                <input
-                  type="file"
-                  className="hidden"
-                  onChange={handleAttachmentUpload}
-                  disabled={uploadingAttachment}
-                />
-              </label>
-            </div>
-            {attachments.length > 0 && (
-              <div className="space-y-1.5 pt-1">
-                {attachments.map((att, idx) => (
-                  <div key={idx} className="flex items-center justify-between bg-gray-50 border border-gray-200 px-2.5 py-1.5 rounded-xl text-[11px] text-gray-700 font-medium">
-                    <a href={att.url} target="_blank" rel="noopener noreferrer" className="truncate hover:text-primary-600 hover:underline flex items-center gap-1 max-w-[170px]">
-                      <span className="truncate">{att.name}</span>
-                      {att.url !== '#' && <ExternalLink className="w-3 h-3 text-gray-400 shrink-0" />}
-                    </a>
-                    <button 
-                      type="button" 
-                      onClick={() => {
-                        setAttachments(attachments.filter((_, i) => i !== idx));
-                        setIsFormDirty(true);
-                      }} 
-                      className="text-gray-400 hover:text-red-600 cursor-pointer font-bold px-1"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Tags */}
-            <div className="space-y-2 font-semibold">
-              <div className="flex items-center justify-between">
+        <ERPFormSidebar
+          imageUrl={imageUrl}
+          imageAlt="Purchase Order"
+          initials={getInitials(formikRef.current?.values?.supplier)}
+          onImageSelect={(_file, previewUrl) => setImageUrl(previewUrl)}
+          onImageRemove={() => setImageUrl('')}
+          attachments={attachments}
+          uploadingAttachment={uploadingAttachment}
+          onAddAttachment={(att) => {
+            if (att.file) void handleAttachmentFile(att.file);
+          }}
+          onRemoveAttachment={(idx) => {
+            setAttachments(attachments.filter((_, i) => i !== idx));
+            setIsFormDirty(true);
+          }}
+          tags={tags}
+          onAddTag={(newTag) => {
+            if (!tags.includes(newTag)) {
+              setTags(prev => [...prev, newTag]);
+              setIsFormDirty(true);
+            }
+          }}
+          onRemoveTag={(tagToRemove) => {
+            setTags(tags.filter(x => x !== tagToRemove));
+            setIsFormDirty(true);
+          }}
+          shareSuccessMessage="Purchase Order link copied to clipboard"
+          extraMeta={
+            <div className="space-y-2 border-t border-gray-100 pt-3">
+              <div className="flex items-center justify-between font-semibold">
                 <span className="text-gray-500 flex items-center gap-2">
-                  <span className="text-gray-400 font-bold">#</span> Tags
+                  <UserPlus className="w-4 h-4 text-gray-400" /> Assigned To
                 </span>
                 <button
                   type="button"
-                  onClick={() => setShowTagInput(!showTagInput)}
+                  onClick={() => setShowAssignModal(!showAssignModal)}
                   className="text-primary-600 font-bold hover:underline cursor-pointer"
                 >
-                  + Add Tag
+                  {assignedTo || '+ Add'}
                 </button>
               </div>
-              {showTagInput && (
-                <div className="flex items-center gap-1 pt-1">
-                  <input
-                    type="text"
-                    value={newTagInput}
-                    onChange={(e) => setNewTagInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        if (newTagInput) {
-                          setTags(prev => [...prev, newTagInput.toUpperCase()]);
-                          setIsFormDirty(true);
-                        }
-                        setNewTagInput('');
-                        setShowTagInput(false);
-                      }
-                    }}
-                    placeholder="TAG..."
-                    className="w-full bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs outline-none uppercase font-bold"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => { 
-                      if (newTagInput) {
-                        setTags(prev => [...prev, newTagInput.toUpperCase()]);
+              {showAssignModal && (
+                <div className="p-2 bg-gray-50 border border-gray-200 rounded-xl space-y-1 animate-in fade-in">
+                  {['Harsh Thakkar', 'Jaydeep Dhakan', 'Administrator', 'System User'].map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      onClick={() => {
+                        setAssignedTo(u);
+                        setShowAssignModal(false);
                         setIsFormDirty(true);
-                      }
-                      setNewTagInput(''); 
-                      setShowTagInput(false); 
-                    }}
-                    className="bg-primary-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
-                  >
-                    Add
-                  </button>
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white text-gray-700 text-xs transition-colors font-medium cursor-pointer"
+                    >
+                      {u}
+                    </button>
+                  ))}
                 </div>
               )}
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {tags.map(t => (
-                  <span key={t} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-gray-100 text-gray-800 text-[11px] font-black border border-gray-200">
-                    {t}
-                    <button type="button" onClick={() => { setTags(tags.filter(x => x !== t)); setIsFormDirty(true); }} className="hover:text-red-600 font-bold cursor-pointer">×</button>
-                  </span>
-                ))}
-              </div>
             </div>
-
-            {/* Share Link */}
-            <div className="flex items-center justify-between font-semibold pt-1">
-              <span className="text-gray-500 flex items-center gap-2">
-                <Share2 className="w-4 h-4 text-gray-400" /> Share
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(window.location.href);
-                  successToast('Purchase Order link copied to clipboard');
-                }}
-                className="text-primary-600 font-bold hover:underline cursor-pointer"
-              >
-                Copy Link
-              </button>
-            </div>
-          </div>
-        </div>
+          }
+        />
       }
     >
       <div className="space-y-6">

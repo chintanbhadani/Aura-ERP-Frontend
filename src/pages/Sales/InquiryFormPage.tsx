@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
-import { ERPFormHeader, ERPFormPageLayout } from '../../components/ERPForm';
+import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar, type SidebarAttachmentItem } from '../../components/ERPForm';
 import WithAuth from '../../components/WithAuth';
 import { ModuleName, Permission } from '../../helper/constants';
 import { useSelector } from 'react-redux';
@@ -18,9 +18,6 @@ import { TextFieldComponent, SelectOutlinedField } from '../../components/input/
 import { 
   Building2, 
   UserPlus, 
-  Paperclip, 
-  Tag, 
-  Share2, 
   Loader2, 
   ArrowRight,
   Package,
@@ -100,9 +97,8 @@ const InquiryFormPageBase: React.FC = () => {
   const [clientsList, setClientsList] = useState<any[]>([]);
   const [assignedTo, setAssignedTo] = useState(user?.name || user?.username || 'Administrator');
   const [tags, setTags] = useState<string[]>(['INQUIRY', 'CRM']);
-  const [newTagInput, setNewTagInput] = useState('');
-  const [showTagInput, setShowTagInput] = useState(false);
-  const [attachments, setAttachments] = useState<{ name: string; url: string }[]>([]);
+  const [attachments, setAttachments] = useState<SidebarAttachmentItem[]>([]);
+  const [imageUrl, setImageUrl] = useState('');
 
   const formikRef = useRef<any>(null);
 
@@ -184,19 +180,12 @@ const InquiryFormPageBase: React.FC = () => {
     }
   };
 
-  const handleAddTag = () => {
-    if (newTagInput.trim()) {
-      const tagUpper = newTagInput.trim().toUpperCase();
-      if (!tags.includes(tagUpper)) {
-        setTags([...tags, tagUpper]);
-      }
-      setNewTagInput('');
-      setShowTagInput(false);
-    }
-  };
-
-  const handleRemoveTag = (tagToRemove: string) => {
-    setTags(tags.filter(t => t !== tagToRemove));
+  const getInitials = (text?: string) => {
+    const clean = (text || '').trim();
+    if (!clean) return 'IN';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return clean.slice(0, 2).toUpperCase();
   };
 
   const handleClientSelect = (clientName: string, setFieldValue: any) => {
@@ -387,169 +376,88 @@ const InquiryFormPageBase: React.FC = () => {
               <div className="flex flex-col lg:flex-row gap-6 items-start">
                 
                 {/* LEFT META SIDEBAR PANEL */}
-                <div className="w-full lg:w-[290px] shrink-0 space-y-4">
-                  
-                  {/* Inquiry Metric Summary Card */}
-                  <div className="bg-gradient-to-br from-emerald-50 to-teal-50/40 border border-emerald-200/80 rounded-2xl p-5 space-y-3.5 shadow-2xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Inquiry Value</span>
-                      <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300/60">
-                        {values.status}
-                      </span>
-                    </div>
-                    <div>
-                      <div className="text-2xl font-black text-emerald-950 font-mono tracking-tight flex items-center">
-                        <span className="text-base font-semibold mr-1">USh</span>
-                        {estimatedOrderValue.toLocaleString('en-US')}
-                      </div>
-                      <p className="text-[11px] text-emerald-700/80 mt-0.5">
-                        {Number(values.sizeInTons || 0).toFixed(2)} Tons @ USh {Number(values.quotedPrice || 0).toLocaleString('en-US')}/kg
-                      </p>
-                    </div>
+                <div className="w-full lg:w-[290px] shrink-0">
+                  <ERPFormSidebar
+                    imageUrl={imageUrl}
+                    imageAlt={values.clientName || 'Inquiry'}
+                    initials={getInitials(values.clientName)}
+                    onImageSelect={(_file, previewUrl) => setImageUrl(previewUrl)}
+                    onImageRemove={() => setImageUrl('')}
+                    attachments={attachments}
+                    onAddAttachment={(att) => {
+                      setAttachments((prev) => [...prev, att]);
+                      successToast('File attached');
+                    }}
+                    onRemoveAttachment={(idx) => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                    tags={tags}
+                    onAddTag={(newTag) => {
+                      if (!tags.includes(newTag)) setTags([...tags, newTag]);
+                    }}
+                    onRemoveTag={(tagToRemove) => setTags((prev) => prev.filter((t) => t !== tagToRemove))}
+                    shareSuccessMessage="Inquiry link copied to clipboard"
+                    afterImageCard={
+                      <div className="bg-gradient-to-br from-emerald-50 to-teal-50/40 border border-emerald-200/80 rounded-2xl p-5 space-y-3.5 shadow-2xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Inquiry Value</span>
+                          <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300/60">
+                            {values.status}
+                          </span>
+                        </div>
+                        <div>
+                          <div className="text-2xl font-black text-emerald-950 font-mono tracking-tight flex items-center">
+                            <span className="text-base font-semibold mr-1">USh</span>
+                            {estimatedOrderValue.toLocaleString('en-US')}
+                          </div>
+                          <p className="text-[11px] text-emerald-700/80 mt-0.5">
+                            {Number(values.sizeInTons || 0).toFixed(2)} Tons @ USh {Number(values.quotedPrice || 0).toLocaleString('en-US')}/kg
+                          </p>
+                        </div>
 
-                    <div className="pt-2 border-t border-emerald-200/60 space-y-1.5 text-xs text-gray-700">
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Weight (Kg):</span>
-                        <span className="font-semibold font-mono">{(Number(values.sizeInTons || 0) * 1000).toLocaleString()} kg</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Target Rate:</span>
-                        <span className="font-semibold font-mono">₹{values.quotedPrice || 0}/kg</span>
-                      </div>
-                    </div>
+                        <div className="pt-2 border-t border-emerald-200/60 space-y-1.5 text-xs text-gray-700">
+                          <div className="flex justify-between">
+                            <span className="text-gray-500">Weight (Kg):</span>
+                            <span className="font-semibold font-mono">{(Number(values.sizeInTons || 0) * 1000).toLocaleString()} kg</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-gray-500">Target Rate:</span>
+                            <span className="font-semibold font-mono">₹{values.quotedPrice || 0}/kg</span>
+                          </div>
+                        </div>
 
-                    {/* Quick Convert Button */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const params = new URLSearchParams({
-                          customerName: values.clientName || '',
-                          inquiryId: values.inquiryNumber || values.id || '',
-                          tons: String(values.sizeInTons || ''),
-                          rate: String(values.quotedPrice || '')
-                        });
-                        navigate(`/quotations?${params.toString()}`);
-                      }}
-                      className="w-full mt-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all cursor-pointer"
-                    >
-                      <ArrowRight className="w-3.5 h-3.5" />
-                      Convert to Quotation
-                    </button>
-                  </div>
-
-                  {/* Metadata Card */}
-                  <div className="bg-white border border-gray-200/90 rounded-2xl p-5 space-y-4 shadow-2xs">
-                    
-                    {/* Assigned Sales Rep */}
-                    <div className="space-y-1.5 border-b border-gray-100 pb-3">
-                      <span className="text-gray-500 font-medium text-xs flex items-center gap-2">
-                        <UserPlus className="w-3.5 h-3.5 text-gray-400" />
-                        Assigned Sales Rep
-                      </span>
-                      <input
-                        type="text"
-                        value={assignedTo}
-                        onChange={(e) => setAssignedTo(e.target.value)}
-                        placeholder="Representative name..."
-                        className="w-full text-xs font-semibold text-gray-800 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:bg-white focus:outline-none focus:border-emerald-500"
-                      />
-                    </div>
-
-                    {/* Attachments */}
-                    <div className="space-y-2 border-b border-gray-100 pb-3">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-gray-500 font-medium flex items-center gap-2">
-                          <Paperclip className="w-3.5 h-3.5 text-gray-400" />
-                          Specs & Drawings
-                        </span>
                         <button
                           type="button"
                           onClick={() => {
-                            const input = document.createElement('input');
-                            input.type = 'file';
-                            input.onchange = (e: any) => {
-                              const file = e.target.files?.[0];
-                              if (file) {
-                                setAttachments(prev => [...prev, { name: file.name, url: URL.createObjectURL(file) }]);
-                                successToast('File attached');
-                              }
-                            };
-                            input.click();
+                            const params = new URLSearchParams({
+                              customerName: values.clientName || '',
+                              inquiryId: values.inquiryNumber || values.id || '',
+                              tons: String(values.sizeInTons || ''),
+                              rate: String(values.quotedPrice || '')
+                            });
+                            navigate(`/quotations?${params.toString()}`);
                           }}
-                          className="text-emerald-700 font-semibold text-xs hover:underline cursor-pointer"
+                          className="w-full mt-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all cursor-pointer"
                         >
-                          + Upload
+                          <ArrowRight className="w-3.5 h-3.5" />
+                          Convert to Quotation
                         </button>
                       </div>
-                      {attachments.length === 0 ? (
-                        <p className="text-[11px] text-gray-400 italic">No attachments added</p>
-                      ) : (
-                        attachments.map((att, idx) => (
-                          <div key={idx} className="text-xs text-gray-700 truncate font-medium bg-gray-50 p-1.5 rounded border border-gray-100">
-                            {att.name}
-                          </div>
-                        ))
-                      )}
-                    </div>
-
-                    {/* Tags */}
-                    <div className="space-y-2 border-b border-gray-100 pb-3">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-gray-500 font-medium flex items-center gap-2">
-                          <Tag className="w-3.5 h-3.5 text-gray-400" />
-                          Inquiry Tags
+                    }
+                    extraMeta={
+                      <div className="space-y-1.5 border-t border-gray-100 pt-3">
+                        <span className="text-gray-500 font-medium text-xs flex items-center gap-2">
+                          <UserPlus className="w-3.5 h-3.5 text-gray-400" />
+                          Assigned Sales Rep
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => setShowTagInput(true)}
-                          className="text-emerald-700 font-semibold text-xs hover:underline cursor-pointer"
-                        >
-                          + Add Tag
-                        </button>
+                        <input
+                          type="text"
+                          value={assignedTo}
+                          onChange={(e) => setAssignedTo(e.target.value)}
+                          placeholder="Representative name..."
+                          className="w-full text-xs font-semibold text-gray-800 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:bg-white focus:outline-none focus:border-emerald-500"
+                        />
                       </div>
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {tags.map((t, idx) => (
-                          <span key={idx} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-gray-100 text-gray-700 border border-gray-200">
-                            {t}
-                            <button type="button" onClick={() => handleRemoveTag(t)} className="hover:text-red-500 cursor-pointer">×</button>
-                          </span>
-                        ))}
-                      </div>
-                      {showTagInput && (
-                        <div className="flex items-center gap-1 pt-1">
-                          <input
-                            type="text"
-                            value={newTagInput}
-                            onChange={(e) => setNewTagInput(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag())}
-                            placeholder="e.g. URGENT, EXPORT"
-                            className="w-full text-xs px-2 py-1 border border-gray-300 rounded focus:outline-none focus:border-emerald-500"
-                          />
-                          <button type="button" onClick={handleAddTag} className="px-2 py-1 bg-emerald-600 text-white rounded text-xs">Add</button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Share Link */}
-                    <div className="flex items-center justify-between text-xs pt-1">
-                      <span className="text-gray-500 font-medium flex items-center gap-2">
-                        <Share2 className="w-3.5 h-3.5 text-gray-400" />
-                        Share Inquiry
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(window.location.href);
-                          successToast('Inquiry link copied to clipboard');
-                        }}
-                        className="text-emerald-700 font-semibold text-xs hover:underline cursor-pointer"
-                      >
-                        Copy Link
-                      </button>
-                    </div>
-
-                  </div>
-
+                    }
+                  />
                 </div>
 
                 {/* RIGHT MAIN DETAILS CARDS */}

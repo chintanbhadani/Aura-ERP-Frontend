@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
-import { ERPFormHeader, ERPFormPageLayout, ERPFormConnections } from '../../components/ERPForm';
+import { ERPFormHeader, ERPFormPageLayout, ERPFormConnections, ERPFormSidebar, type SidebarAttachmentItem } from '../../components/ERPForm';
 import { ItemPrintModal } from '../../components/ItemPrintModal';
 import { FormCommentsAndActivity, triggerActivityRefresh } from '../../components/FormCommentsAndActivity';
 import WithAuth from '../../components/WithAuth';
@@ -30,12 +30,8 @@ import {
   Printer, 
   MoreHorizontal, 
   UserPlus, 
-  Paperclip, 
-  Tag as TagIcon, 
-  Share2, 
   Heart, 
   MessageSquare,
-  ExternalLink,
   Barcode, 
   X, 
   Check, 
@@ -87,11 +83,10 @@ const MaterialRequestFormPageBase: React.FC = () => {
     }
   }, [currentUserName]);
   const [showAssignModal, setShowAssignModal] = useState(false);
-  const [attachments, setAttachments] = useState<{ name: string; url: string }[]>([]);
+  const [attachments, setAttachments] = useState<SidebarAttachmentItem[]>([]);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
-  const [newTagInput, setNewTagInput] = useState('');
-  const [showTagInput, setShowTagInput] = useState(false);
+  const [imageUrl, setImageUrl] = useState('');
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
   const [following, setFollowing] = useState(false);
@@ -247,9 +242,7 @@ const MaterialRequestFormPageBase: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const handleAttachmentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleAttachmentFile = async (file: File) => {
     setUploadingAttachment(true);
     try {
       const res = await uploadFile(file);
@@ -262,19 +255,12 @@ const MaterialRequestFormPageBase: React.FC = () => {
     }
   };
 
-  const handleAddTag = () => {
-    if (newTagInput.trim()) {
-      const tagUpper = newTagInput.trim().toUpperCase();
-      if (!tags.includes(tagUpper)) {
-        setTags(prev => [...prev, tagUpper]);
-      }
-      setNewTagInput('');
-      setShowTagInput(false);
-    }
-  };
-
-  const handleRemoveTag = (tagToRemove: string) => {
-    setTags(prev => prev.filter(t => t !== tagToRemove));
+  const getInitials = (text?: string) => {
+    const clean = (text || '').trim();
+    if (!clean) return 'MR';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return clean.slice(0, 2).toUpperCase();
   };
   const [itemsList, setItemsList] = useState<MaterialRequestItem[]>(DEFAULT_ITEMS);
   const [availableSkus, setAvailableSkus] = useState<string[]>([]);
@@ -777,106 +763,25 @@ const MaterialRequestFormPageBase: React.FC = () => {
         />
       }
       sidebar={
-        <div className="space-y-6">
-          {/* Quick Meta Controls Card */}
-          <div className="bg-white border border-gray-200 rounded-3xl p-6 space-y-4 text-xs shadow-sm">
-            
-            {/* Attachments */}
-            <div className="flex items-center justify-between font-semibold">
-              <span className="text-gray-500 flex items-center gap-2">
-                <Paperclip className="w-4 h-4 text-gray-400" /> Attachments
-              </span>
-              <label className="text-primary-600 font-bold hover:underline cursor-pointer">
-                {uploadingAttachment ? 'Uploading...' : '+ Upload'}
-                <input
-                  type="file"
-                  className="hidden"
-                  onChange={handleAttachmentUpload}
-                  disabled={uploadingAttachment}
-                />
-              </label>
-            </div>
-            {attachments.length > 0 && (
-              <div className="space-y-1.5 pt-1">
-                {attachments.map((att, idx) => (
-                  <div key={idx} className="flex items-center justify-between bg-gray-50 border border-gray-200 px-2.5 py-1.5 rounded-xl text-[11px] text-gray-700 font-medium">
-                    <a href={att.url} target="_blank" rel="noopener noreferrer" className="truncate hover:text-primary-600 hover:underline flex items-center gap-1 max-w-[170px]">
-                      <span className="truncate">{att.name}</span>
-                      {att.url !== '#' && <ExternalLink className="w-3 h-3 text-gray-400 shrink-0" />}
-                    </a>
-                    <button 
-                      type="button" 
-                      onClick={() => setAttachments(attachments.filter((_, i) => i !== idx))} 
-                      className="text-gray-400 hover:text-red-600 font-bold pl-1 cursor-pointer"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Tags */}
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between font-semibold">
-                <span className="text-gray-500 flex items-center gap-2">
-                  <TagIcon className="w-4 h-4 text-gray-400" /> Tags
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowTagInput(!showTagInput)}
-                  className="text-primary-600 font-bold hover:underline cursor-pointer"
-                >
-                  + Add Tag
-                </button>
-              </div>
-              {showTagInput && (
-                <div className="flex gap-1.5 pt-1">
-                  <input
-                    type="text"
-                    value={newTagInput}
-                    onChange={(e) => setNewTagInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag())}
-                    placeholder="TAG..."
-                    className="w-full bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs outline-none uppercase font-bold"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddTag}
-                    className="bg-primary-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
-                  >
-                    Add
-                  </button>
-                </div>
-              )}
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {tags.map(t => (
-                  <span key={t} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-gray-100 text-gray-800 text-[11px] font-black border border-gray-200">
-                    {t}
-                    <button type="button" onClick={() => handleRemoveTag(t)} className="hover:text-red-600 font-bold cursor-pointer">×</button>
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Share Link */}
-            <div className="flex items-center justify-between font-semibold pt-1">
-              <span className="text-gray-500 flex items-center gap-2">
-                <Share2 className="w-4 h-4 text-gray-400" /> Share
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(window.location.href);
-                  successToast('Material Request link copied to clipboard');
-                }}
-                className="text-primary-600 font-bold hover:underline cursor-pointer"
-              >
-                Copy Link
-              </button>
-            </div>
-          </div>
-        </div>
+        <ERPFormSidebar
+          imageUrl={imageUrl}
+          imageAlt="Material Request"
+          initials={getInitials(formikRef.current?.values?.purpose)}
+          onImageSelect={(_file, previewUrl) => setImageUrl(previewUrl)}
+          onImageRemove={() => setImageUrl('')}
+          attachments={attachments}
+          uploadingAttachment={uploadingAttachment}
+          onAddAttachment={(att) => {
+            if (att.file) void handleAttachmentFile(att.file);
+          }}
+          onRemoveAttachment={(idx) => setAttachments(attachments.filter((_, i) => i !== idx))}
+          tags={tags}
+          onAddTag={(newTag) => {
+            if (!tags.includes(newTag)) setTags(prev => [...prev, newTag]);
+          }}
+          onRemoveTag={(tagToRemove) => setTags(prev => prev.filter(t => t !== tagToRemove))}
+          shareSuccessMessage="Material Request link copied to clipboard"
+        />
       }
     >
       <div className="space-y-6">

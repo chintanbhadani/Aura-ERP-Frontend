@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
-import { ERPFormHeader, ERPFormPageLayout } from '../../components/ERPForm';
+import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar } from '../../components/ERPForm';
 import { triggerActivityRefresh } from '../../components/FormCommentsAndActivity';
 import dataService from '../../axios/dataService';
 import { 
@@ -46,10 +46,7 @@ import {
   Plus, 
   Heart, 
   MessageSquare, 
-  Share2, 
-  Paperclip, 
   UserPlus, 
-  Tag, 
   Copy, 
   ArrowLeft,
   Check,
@@ -65,10 +62,7 @@ import {
   TrendingUp,
   Settings,
   Upload,
-  Trash2,
-  ExternalLink,
   Loader2,
-  Camera,
   ChevronDown,
   ChevronUp,
   MoreHorizontal,
@@ -442,8 +436,6 @@ const ProductFormPageBase: React.FC = () => {
   const [assignedTo, setAssignedTo] = useState<string>('Julius Daffa');
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [tags, setTags] = useState<string[]>(['TOOLS', 'WORKSHOP']);
-  const [newTagInput, setNewTagInput] = useState('');
-  const [showTagInput, setShowTagInput] = useState(false);
   const [attachments, setAttachments] = useState<{ name: string; url: string; file?: File; isNewFile?: boolean }[]>([]);
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [liked, setLiked] = useState(false);
@@ -796,15 +788,6 @@ const ProductFormPageBase: React.FC = () => {
     }
   };
 
-  const handleAddTag = () => {
-    if (newTagInput.trim() && !tags.includes(newTagInput.trim().toUpperCase())) {
-      const updated = [...tags, newTagInput.trim().toUpperCase()];
-      setTags(updated);
-      setNewTagInput('');
-      setShowTagInput(false);
-    }
-  };
-
   const handleRemoveTag = (tagToRemove: string) => {
     setTags(tags.filter(t => t !== tagToRemove));
   };
@@ -1114,174 +1097,30 @@ const ProductFormPageBase: React.FC = () => {
             <div className="flex flex-col xl:flex-row gap-6 items-start">
               
               {/* LEFT META SIDEBAR PANEL */}
-              <div className="w-full xl:w-72 shrink-0 space-y-6 md:space-y-0 md:grid md:grid-cols-2 md:gap-6 xl:block xl:space-y-6">
-                
-                {/* Image Avatar Box Card */}
-                <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm p-2">
-                  <div className="relative group w-full h-56 rounded-xl overflow-hidden cursor-pointer border border-gray-100 bg-gray-50/80 flex items-center justify-center">
-                    {values.imageUrl ? (
-                      <img 
-                        src={values.imageUrl} 
-                        alt={values.name} 
-                        className="w-full h-full object-contain p-1.5 rounded-xl" 
-                      />
-                    ) : (
-                      <div className="w-full h-full rounded-xl bg-gray-100/70 flex items-center justify-center text-4xl font-semibold text-gray-400 select-none">
-                        {getInitials(values.name)}
-                      </div>
-                    )}
-
-                    {/* Hover Overlay with "Change ▾" Trigger */}
-                    {!uploadingImage && (
-                      <label className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center justify-center cursor-pointer rounded-xl backdrop-blur-[1px]">
-                        <span className="bg-white/95 hover:bg-white text-gray-800 text-xs font-bold px-3.5 py-2 rounded-lg shadow-md flex items-center gap-1.5 transition-transform scale-95 group-hover:scale-100 select-none">
-                          <Camera className="w-3.5 h-3.5 text-gray-600" />
-                          Change
-                          <ChevronDown className="w-3 h-3 text-gray-600" />
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (!file) return;
-                            setSelectedImageFile(file);
-                            const previewUrl = URL.createObjectURL(file);
-                            setFieldValue('imageUrl', previewUrl);
-                          }}
-                        />
-                      </label>
-                    )}
-
-                    {/* Quick Remove Button on Hover */}
-                    {values.imageUrl && !uploadingImage && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          e.preventDefault();
-                          setSelectedImageFile(null);
-                          setFieldValue('imageUrl', '');
-                        }}
-                        className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white p-1.5 rounded-full shadow-md transition-all opacity-0 group-hover:opacity-100 z-30 cursor-pointer"
-                        title="Remove Image"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Quick Meta Controls Card */}
-                <div className="bg-white border border-gray-200 rounded-3xl p-6 space-y-4 text-xs shadow-sm">
-                  {/* Attachments */}
-                  <div className="flex items-center justify-between font-semibold">
-                    <span className="text-gray-500 flex items-center gap-2">
-                      <Paperclip className="w-4 h-4 text-gray-400" /> Attachments
-                    </span>
-                    <label className="text-primary-600 font-bold hover:underline cursor-pointer flex items-center gap-1">
-                      <span>+ Upload</span>
-                      <input 
-                        type="file" 
-                        className="hidden" 
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          const newAtt = {
-                            name: file.name,
-                            url: URL.createObjectURL(file),
-                            file: file,
-                            isNewFile: true
-                          };
-                          setAttachments(prev => [...prev, newAtt]);
-                        }}
-                      />
-                    </label>
-                  </div>
-                  {attachments.length > 0 && (
-                    <div className="space-y-1.5 pt-1">
-                      {attachments.map((att, idx) => (
-                        <div key={idx} className="flex items-center justify-between bg-gray-50 border border-gray-200 px-2.5 py-1.5 rounded-xl text-[11px] text-gray-700 font-medium">
-                          <a href={att.url} target="_blank" rel="noopener noreferrer" className="truncate hover:text-primary-600 hover:underline flex items-center gap-1 max-w-[170px]">
-                            <span className="truncate">{att.name}</span>
-                            {att.url !== '#' && <ExternalLink className="w-3 h-3 text-gray-400 shrink-0" />}
-                          </a>
-                          <button 
-                            type="button" 
-                            onClick={() => {
-                              setAttachments(prev => prev.filter((_, i) => i !== idx));
-                            }} 
-                            className="text-gray-400 hover:text-red-600 font-bold pl-1 cursor-pointer"
-                          >
-                            ×
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Tags */}
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between font-semibold">
-                      <span className="text-gray-500 flex items-center gap-2">
-                        <Tag className="w-4 h-4 text-gray-400" /> Tags
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowTagInput(!showTagInput)}
-                        className="text-primary-600 font-bold hover:underline cursor-pointer"
-                      >
-                        + Add Tag
-                      </button>
-                    </div>
-                    {showTagInput && (
-                      <div className="flex items-center gap-2 pt-1">
-                        <div className="flex-1">
-                          <TextFieldComponent
-                            value={newTagInput}
-                            onChange={(e: any) => setNewTagInput(e.target.value)}
-                            onKeyDown={(e: any) => e.key === 'Enter' && (e.preventDefault(), handleAddTag())}
-                            placeholder="TAG..."
-                            size="small"
-                          />
-                        </div>
-                        <ButtonComponent
-                          variant="primary"
-                          onClick={handleAddTag}
-                        >
-                          Add
-                        </ButtonComponent>
-                      </div>
-                    )}
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {tags.map(t => (
-                        <span key={t} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-gray-100 text-gray-800 text-[11px] font-black border border-gray-200">
-                          {t}
-                          <button type="button" onClick={() => handleRemoveTag(t)} className="hover:text-red-600 font-bold">×</button>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Share Link */}
-                  <div className="flex items-center justify-between font-semibold pt-1">
-                    <span className="text-gray-500 flex items-center gap-2">
-                      <Share2 className="w-4 h-4 text-gray-400" /> Share
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(window.location.href);
-                        successToast('Item link copied');
-                      }}
-                      className="text-primary-600 font-bold hover:underline cursor-pointer"
-                    >
-                      Copy Link
-                    </button>
-                  </div>
-                </div>
-
+              <div className="w-full xl:w-72 shrink-0">
+                <ERPFormSidebar
+                  imageUrl={values.imageUrl}
+                  imageAlt={values.name}
+                  initials={getInitials(values.name)}
+                  uploadingImage={uploadingImage}
+                  onImageSelect={(file, previewUrl) => {
+                    setSelectedImageFile(file);
+                    setFieldValue('imageUrl', previewUrl);
+                  }}
+                  onImageRemove={() => {
+                    setSelectedImageFile(null);
+                    setFieldValue('imageUrl', '');
+                  }}
+                  attachments={attachments}
+                  onAddAttachment={(att) => setAttachments((prev) => [...prev, att])}
+                  onRemoveAttachment={(idx) => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                  tags={tags}
+                  onAddTag={(newTag) => {
+                    if (!tags.includes(newTag)) setTags([...tags, newTag]);
+                  }}
+                  onRemoveTag={(tagToRemove) => handleRemoveTag(tagToRemove)}
+                  shareSuccessMessage="Item link copied"
+                />
               </div>
 
               {/* RIGHT FORM & TABS CARD */}

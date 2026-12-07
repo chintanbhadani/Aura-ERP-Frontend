@@ -11,7 +11,7 @@ import {
   InputAdornment 
 } from '@mui/material';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
-import { ERPFormHeader, ERPFormPageLayout } from '../../components/ERPForm';
+import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar } from '../../components/ERPForm';
 import { triggerActivityRefresh } from '../../components/FormCommentsAndActivity';
 import WithAuth from '../../components/WithAuth';
 import { ModuleName, Permission } from '../../helper/constants';
@@ -32,12 +32,9 @@ import {
   Plus, 
   Heart, 
   MessageSquare, 
-  Share2, 
-  Paperclip, 
+  Paperclip,
   UserPlus, 
-  Tag, 
   Loader2,
-  Camera,
   ChevronDown,
   ChevronUp,
   MoreHorizontal,
@@ -172,8 +169,6 @@ const SupplierFormPageBase: React.FC = () => {
   const [assignedTo, setAssignedTo] = useState<string>(user?.name || user?.username || 'Administrator');
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
-  const [newTagInput, setNewTagInput] = useState('');
-  const [showTagInput, setShowTagInput] = useState(false);
   const [attachments, setAttachments] = useState<{ name: string; url: string }[]>([]);
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
@@ -310,18 +305,13 @@ const SupplierFormPageBase: React.FC = () => {
     return (parts[0][0] + parts[1][0]).toUpperCase();
   };
 
-  const handleAddTag = () => {
-    if (newTagInput.trim()) {
-      const tagUpper = newTagInput.trim().toUpperCase();
-      if (!tags.includes(tagUpper)) {
-        const updated = [...tags, tagUpper];
-        setTags(updated);
-        if (formikRef.current) {
-          formikRef.current.setFieldValue('tags', updated.join(','));
-        }
+  const handleAddTagValue = (tagUpper: string) => {
+    if (tagUpper && !tags.includes(tagUpper)) {
+      const updated = [...tags, tagUpper];
+      setTags(updated);
+      if (formikRef.current) {
+        formikRef.current.setFieldValue('tags', updated.join(','));
       }
-      setNewTagInput('');
-      setShowTagInput(false);
     }
   };
 
@@ -555,243 +545,98 @@ const SupplierFormPageBase: React.FC = () => {
             {/* 2. MAIN SPLIT LAYOUT (2-COLUMN CARDS ON DESKTOP, STACKED ON TABLET) */}
             <div className="flex flex-col xl:flex-row gap-6 items-start">
               
-              {/* LEFT META SIDEBAR PANEL (~280px) */}
-              <div className="w-full xl:w-72 shrink-0 space-y-6 md:space-y-0 md:grid md:grid-cols-2 md:gap-6 xl:block xl:space-y-6">
-                
-                {/* Logo / Avatar Box Card */}
-                <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm p-2">
-                  <div className="relative group w-full h-56 rounded-xl overflow-hidden cursor-pointer border border-gray-100 bg-gray-50/80 flex items-center justify-center">
-                    {values.imageUrl ? (
-                      <img 
-                        src={values.imageUrl} 
-                        alt={values.name} 
-                        className="w-full h-full object-contain p-2 rounded-xl" 
-                      />
-                    ) : (
-                      <div className="w-full h-full rounded-xl bg-gray-100 flex items-center justify-center text-4xl font-black text-gray-400 select-none">
-                        {getInitials(values.name)}
-                      </div>
-                    )}
-
-                    {/* Hover Overlay with Upload Trigger */}
-                    {!uploadingImage && (
-                      <label className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center justify-center cursor-pointer rounded-xl backdrop-blur-[1px]">
-                        <span className="bg-white/95 hover:bg-white text-gray-800 text-xs font-bold px-3.5 py-2 rounded-lg shadow-md flex items-center gap-1.5 transition-transform scale-95 group-hover:scale-100 select-none">
-                          <Camera className="w-3.5 h-3.5 text-gray-600" />
-                          Change Logo
-                          <ChevronDown className="w-3 h-3 text-gray-600" />
+              {/* LEFT META SIDEBAR PANEL */}
+              <div className="w-full xl:w-72 shrink-0">
+                <ERPFormSidebar
+                  imageUrl={values.imageUrl}
+                  imageAlt={values.name}
+                  initials={getInitials(values.name)}
+                  uploadingImage={uploadingImage}
+                  onImageSelect={async (file) => {
+                    try {
+                      setUploadingImage(true);
+                      const res = await uploadFile(file);
+                      setFieldValue('imageUrl', res.url);
+                      if (isEditMode && id) {
+                        await updateSupplier(id, { imageUrl: res.url, name: values.name || 'Untitled Supplier' });
+                      }
+                      successToast('Logo uploaded successfully');
+                    } catch {
+                      errorToast('Failed to upload logo');
+                    } finally {
+                      setUploadingImage(false);
+                    }
+                  }}
+                  onImageRemove={async () => {
+                    setFieldValue('imageUrl', '');
+                    if (isEditMode && id) {
+                      await updateSupplier(id, { imageUrl: '', name: values.name || 'Untitled Supplier' });
+                    }
+                  }}
+                  attachments={attachments}
+                  uploadingAttachment={uploadingAttachment}
+                  onAddAttachment={async (att) => {
+                    if (!att.file) return;
+                    try {
+                      setUploadingAttachment(true);
+                      const res = await uploadFile(att.file);
+                      const updated = [...attachments, { name: res.filename, url: res.url }];
+                      setAttachments(updated);
+                      if (isEditMode && id) {
+                        await updateSupplier(id, { attachments: updated, name: values.name || 'Untitled Supplier' });
+                      }
+                      successToast('File attached successfully');
+                    } catch {
+                      errorToast('Failed to upload attachment');
+                    } finally {
+                      setUploadingAttachment(false);
+                    }
+                  }}
+                  onRemoveAttachment={async (idx) => {
+                    const updated = attachments.filter((_, i) => i !== idx);
+                    setAttachments(updated);
+                    if (isEditMode && id) {
+                      await updateSupplier(id, { attachments: updated, name: values.name || 'Untitled Supplier' });
+                    }
+                  }}
+                  tags={tags}
+                  onAddTag={handleAddTagValue}
+                  onRemoveTag={handleRemoveTag}
+                  shareSuccessMessage="Supplier link copied to clipboard"
+                  extraMeta={
+                    <div className="space-y-2 border-t border-gray-100 pt-3">
+                      <div className="flex items-center justify-between font-semibold">
+                        <span className="text-gray-500 flex items-center gap-2">
+                          <UserPlus className="w-4 h-4 text-gray-400" /> Assigned To
                         </span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          disabled={uploadingImage}
-                          onChange={async (e) => {
-                            const file = e.target.files?.[0];
-                            if (!file) return;
-                            try {
-                              setUploadingImage(true);
-                              const res = await uploadFile(file);
-                              setFieldValue('imageUrl', res.url);
-                              if (isEditMode && id) {
-                                await updateSupplier(id, { imageUrl: res.url, name: values.name || 'Untitled Supplier' });
-                              }
-                              successToast('Logo uploaded successfully');
-                            } catch (err) {
-                              errorToast('Failed to upload logo');
-                            } finally {
-                              setUploadingImage(false);
-                            }
-                          }}
-                        />
-                      </label>
-                    )}
-
-                    {uploadingImage && (
-                      <div className="absolute inset-0 bg-white/90 rounded-2xl flex flex-col items-center justify-center gap-1.5 backdrop-blur-[1px] z-20">
-                        <Loader2 className="w-6 h-6 text-primary-600 animate-spin" />
-                        <span className="text-[10px] font-bold text-gray-600">Uploading...</span>
-                      </div>
-                    )}
-
-                    {values.imageUrl && !uploadingImage && (
-                      <button
-                        type="button"
-                        onClick={async (e) => {
-                          e.stopPropagation();
-                          setFieldValue('imageUrl', '');
-                          if (isEditMode && id) {
-                            await updateSupplier(id, { imageUrl: '', name: values.name || 'Untitled Supplier' });
-                          }
-                        }}
-                        className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white p-1.5 rounded-full shadow-md transition-all opacity-0 group-hover:opacity-100 z-30 cursor-pointer"
-                        title="Remove Logo"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Quick Meta Controls Card */}
-                <div className="bg-white border border-gray-200 rounded-3xl p-6 space-y-4 text-xs shadow-sm">
-                  
-                  {/* Assigned To */}
-                  <div className="flex items-center justify-between font-semibold">
-                    <span className="text-gray-500 flex items-center gap-2">
-                      <UserPlus className="w-4 h-4 text-gray-400" /> Assigned To
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowAssignModal(!showAssignModal)}
-                      className="text-primary-600 font-bold hover:underline cursor-pointer"
-                    >
-                      {assignedTo ? assignedTo : '+ Add'}
-                    </button>
-                  </div>
-                  {showAssignModal && (
-                    <div className="p-2 bg-gray-50 border border-gray-200 rounded-xl space-y-1 animate-in fade-in">
-                      {Array.from(new Set(['Administrator', 'System User', user?.name || user?.username || 'Admin'])).map((uName) => (
                         <button
-                          key={uName}
                           type="button"
-                          onClick={() => {
-                            setAssignedTo(uName);
-                            setShowAssignModal(false);
-                          }}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white text-gray-700 text-xs transition-colors font-medium cursor-pointer"
+                          onClick={() => setShowAssignModal(!showAssignModal)}
+                          className="text-primary-600 font-bold hover:underline cursor-pointer"
                         >
-                          {uName}
+                          {assignedTo || '+ Add'}
                         </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Attachments */}
-                  <div className="flex items-center justify-between font-semibold">
-                    <span className="text-gray-500 flex items-center gap-2">
-                      <Paperclip className="w-4 h-4 text-gray-400" /> Attachments
-                    </span>
-                    <label className="text-primary-600 font-bold hover:underline cursor-pointer flex items-center gap-1">
-                      {uploadingAttachment ? (
-                        <span className="flex items-center gap-1 text-gray-400">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Uploading...
-                        </span>
-                      ) : (
-                        <span>+ Upload</span>
-                      )}
-                      <input 
-                        type="file" 
-                        className="hidden" 
-                        disabled={uploadingAttachment}
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          try {
-                            setUploadingAttachment(true);
-                            const res = await uploadFile(file);
-                            const updated = [...attachments, { name: res.filename, url: res.url }];
-                            setAttachments(updated);
-                            if (isEditMode && id) {
-                              await updateSupplier(id, { attachments: updated, name: values.name || 'Untitled Supplier' });
-                            }
-                            successToast('File attached successfully');
-                          } catch (err) {
-                            errorToast('Failed to upload attachment');
-                          } finally {
-                            setUploadingAttachment(false);
-                          }
-                        }}
-                      />
-                    </label>
-                  </div>
-                  {attachments.length > 0 && (
-                    <div className="space-y-1.5 pt-1">
-                      {attachments.map((att, idx) => (
-                        <div key={idx} className="flex items-center justify-between bg-gray-50 border border-gray-200 px-2.5 py-1.5 rounded-xl text-[11px] text-gray-700 font-medium">
-                          <a href={att.url} target="_blank" rel="noopener noreferrer" className="truncate hover:text-primary-600 hover:underline flex items-center gap-1 max-w-[170px]">
-                            <span className="truncate">{att.name}</span>
-                            {att.url !== '#' && <ExternalLink className="w-3 h-3 text-gray-400 shrink-0" />}
-                          </a>
-                          <button 
-                            type="button" 
-                            onClick={async () => {
-                              const updated = attachments.filter((_, i) => i !== idx);
-                              setAttachments(updated);
-                              if (isEditMode && id) {
-                                await updateSupplier(id, { attachments: updated, name: values.name || 'Untitled Supplier' });
-                              }
-                            }} 
-                            className="text-gray-400 hover:text-red-600 font-bold pl-1 cursor-pointer"
-                          >
-                            ×
-                          </button>
+                      </div>
+                      {showAssignModal && (
+                        <div className="p-2 bg-gray-50 border border-gray-200 rounded-xl space-y-1 animate-in fade-in">
+                          {Array.from(new Set(['Administrator', 'System User', user?.name || user?.username || 'Admin'])).map((uName) => (
+                            <button
+                              key={uName}
+                              type="button"
+                              onClick={() => {
+                                setAssignedTo(uName);
+                                setShowAssignModal(false);
+                              }}
+                              className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-white text-gray-700 text-xs transition-colors font-medium cursor-pointer"
+                            >
+                              {uName}
+                            </button>
+                          ))}
                         </div>
-                      ))}
+                      )}
                     </div>
-                  )}
-
-                  {/* Tags */}
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between font-semibold">
-                      <span className="text-gray-500 flex items-center gap-2">
-                        <Tag className="w-4 h-4 text-gray-400" /> Tags
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowTagInput(!showTagInput)}
-                        className="text-primary-600 font-bold hover:underline cursor-pointer"
-                      >
-                        + Add Tag
-                      </button>
-                    </div>
-                    {showTagInput && (
-                      <div className="flex gap-1.5 pt-1">
-                        <input
-                          type="text"
-                          value={newTagInput}
-                          onChange={(e) => setNewTagInput(e.target.value)}
-                          onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag())}
-                          placeholder="TAG..."
-                          className="w-full bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs outline-none uppercase font-bold"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleAddTag}
-                          className="bg-primary-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold"
-                        >
-                          Add
-                        </button>
-                      </div>
-                    )}
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {tags.map(t => (
-                        <span key={t} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-gray-100 text-gray-800 text-[11px] font-black border border-gray-200">
-                          {t}
-                          <button type="button" onClick={() => handleRemoveTag(t)} className="hover:text-red-600 font-bold">×</button>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Share Link */}
-                  <div className="flex items-center justify-between font-semibold pt-1">
-                    <span className="text-gray-500 flex items-center gap-2">
-                      <Share2 className="w-4 h-4 text-gray-400" /> Share
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(window.location.href);
-                        successToast('Supplier link copied to clipboard');
-                      }}
-                      className="text-primary-600 font-bold hover:underline cursor-pointer"
-                    >
-                      Copy Link
-                    </button>
-                  </div>
-                </div>
-
+                  }
+                />
               </div>
 
               {/* RIGHT FORM CARD WITH ERP TABS */}

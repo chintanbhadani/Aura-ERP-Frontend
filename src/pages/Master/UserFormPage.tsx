@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
-import { ERPFormHeader, ERPFormPageLayout } from '../../components/ERPForm';
+import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar } from '../../components/ERPForm';
 import WithAuth from '../../components/WithAuth';
 import { ModuleName, Permission } from '../../helper/constants';
 import { useSelector } from 'react-redux';
@@ -30,19 +30,13 @@ import {
   Lock, 
   Unlock, 
   User, 
-  Camera, 
   Copy, 
-  Paperclip, 
   Trash2, 
   RefreshCw, 
   AlertTriangle, 
-  ExternalLink, 
   Loader2, 
   Smartphone, 
-  QrCode, 
-  Share2,
-  Tag,
-  ChevronDown
+  QrCode
 } from 'lucide-react';
 
 export const ALL_ROLES = [
@@ -91,8 +85,6 @@ export const UserFormPageBase: React.FC = () => {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [attachments, setAttachments] = useState<Array<{ name: string; url: string; file?: File; isNewFile?: boolean }>>([]);
   const [tags, setTags] = useState<string[]>(['EMPLOYEE', 'SYSTEM USER']);
-  const [newTagInput, setNewTagInput] = useState('');
-  const [showTagInput, setShowTagInput] = useState(false);
   
   // 2FA Reset Dialog State
   const [showReset2FAModal, setShowReset2FAModal] = useState(false);
@@ -180,21 +172,6 @@ export const UserFormPageBase: React.FC = () => {
       otherwise: (schema) => schema.nullable().optional()
     })
   });
-
-  const handleAddTag = () => {
-    if (newTagInput.trim()) {
-      const tagUpper = newTagInput.trim().toUpperCase();
-      if (!tags.includes(tagUpper)) {
-        setTags([...tags, tagUpper]);
-      }
-      setNewTagInput('');
-      setShowTagInput(false);
-    }
-  };
-
-  const handleRemoveTag = (tagToRemove: string) => {
-    setTags(tags.filter(t => t !== tagToRemove));
-  };
 
   const handleSubmit = async (values: UserFormValues, { setSubmitting, resetForm }: any) => {
     try {
@@ -477,198 +454,35 @@ export const UserFormPageBase: React.FC = () => {
               <div className="flex flex-col lg:flex-row gap-6 items-start">
                 
                 {/* ======================================================== */}
-                {/* LEFT SIDEBAR: EXACT PRODUCT PAGE STYLE IMAGE & CONTROLS */}
+                {/* LEFT SIDEBAR: REUSABLE ITEM MASTER SIDEBAR */}
                 {/* ======================================================== */}
-                <div className="w-full lg:w-72 shrink-0 space-y-6">
-                  
-                  {/* Image Avatar Box Card (Exact Product Page Design) */}
-                  <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm p-2">
-                    <div className="relative group w-full h-56 rounded-xl overflow-hidden cursor-pointer border border-gray-100 bg-gray-50/80 flex items-center justify-center">
-                      {values.imageUrl ? (
-                        <img 
-                          src={values.imageUrl} 
-                          alt={values.fullName || values.username} 
-                          className="w-full h-full object-contain p-1.5 rounded-xl" 
-                        />
-                      ) : (
-                        <div className="w-full h-full rounded-xl bg-gray-100/70 flex items-center justify-center text-4xl font-semibold text-gray-400 select-none">
-                          {getInitials(values.fullName, values.username)}
-                        </div>
-                      )}
-
-                      {/* Hover Overlay with "Change ▾" Trigger */}
-                      {!uploadingImage && (
-                        <label className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center justify-center cursor-pointer rounded-xl backdrop-blur-[1px]">
-                          <span className="bg-white/95 hover:bg-white text-gray-800 text-xs font-bold px-3.5 py-2 rounded-lg shadow-md flex items-center gap-1.5 transition-transform scale-95 group-hover:scale-100 select-none">
-                            <Camera className="w-3.5 h-3.5 text-gray-600" />
-                            Change
-                            <ChevronDown className="w-3 h-3 text-gray-600" />
-                          </span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              setSelectedImageFile(file);
-                              const previewUrl = URL.createObjectURL(file);
-                              setFieldValue('imageUrl', previewUrl);
-                            }}
-                          />
-                        </label>
-                      )}
-
-                      {/* Quick Remove Button on Hover */}
-                      {values.imageUrl && !uploadingImage && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            e.preventDefault();
-                            setSelectedImageFile(null);
-                            setFieldValue('imageUrl', '');
-                          }}
-                          className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white p-1.5 rounded-full shadow-md transition-all opacity-0 group-hover:opacity-100 z-30 cursor-pointer"
-                          title="Remove Image"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Quick Meta Controls Card (Exact Product Page Design) */}
-                  <div className="bg-white border border-gray-200 rounded-3xl p-6 space-y-4 text-xs shadow-sm">
-                    {/* Attachments */}
-                    <div className="flex items-center justify-between font-semibold">
-                      <span className="text-gray-500 flex items-center gap-2">
-                        <Paperclip className="w-4 h-4 text-gray-400" /> Attachments
-                      </span>
-                      <label className="text-emerald-700 font-bold hover:underline cursor-pointer flex items-center gap-1">
-                        <span>+ Upload</span>
-                        <input 
-                          type="file" 
-                          className="hidden" 
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (!file) return;
-                            const newAtt = {
-                              name: file.name,
-                              url: URL.createObjectURL(file),
-                              file: file,
-                              isNewFile: true
-                            };
-                            setAttachments(prev => [...prev, newAtt]);
-                            successToast(`File "${file.name}" added to attachments`);
-                          }}
-                        />
-                      </label>
-                    </div>
-
-                    {attachments.length > 0 && (
-                      <div className="space-y-1.5 pt-1">
-                        {attachments.map((att, idx) => (
-                          <div key={idx} className="flex items-center justify-between bg-gray-50 border border-gray-200 px-2.5 py-1.5 rounded-xl text-[11px] text-gray-700 font-medium">
-                            <a 
-                              href={att.url} 
-                              target="_blank" 
-                              rel="noopener noreferrer" 
-                              className="truncate hover:text-emerald-700 hover:underline flex items-center gap-1 max-w-[170px]"
-                            >
-                              <span className="truncate">{att.name}</span>
-                              {att.url && !att.url.startsWith('blob:') && <ExternalLink className="w-3 h-3 text-gray-400 shrink-0" />}
-                            </a>
-                            <button
-                              type="button"
-                              onClick={() => setAttachments(prev => prev.filter((_, i) => i !== idx))}
-                              className="text-gray-400 hover:text-red-600 transition-colors cursor-pointer"
-                              title="Delete attachment"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Tags */}
-                    <div className="space-y-2 pt-2 border-t border-gray-100">
-                      <div className="flex items-center justify-between font-semibold">
-                        <span className="text-gray-500 flex items-center gap-2">
-                          <Tag className="w-4 h-4 text-gray-400" /> Tags
-                        </span>
-                        <button 
-                          type="button" 
-                          onClick={() => setShowTagInput(!showTagInput)} 
-                          className="text-emerald-700 font-bold hover:underline cursor-pointer"
-                        >
-                          + Add Tag
-                        </button>
-                      </div>
-
-                      {showTagInput && (
-                        <div className="flex items-center gap-2 pt-1">
-                          <input
-                            type="text"
-                            placeholder="Tag name"
-                            value={newTagInput}
-                            onChange={(e) => setNewTagInput(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleAddTag();
-                              }
-                            }}
-                            className="flex-1 px-2.5 py-1 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500 uppercase"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleAddTag}
-                            className="px-2.5 py-1 text-xs font-bold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 cursor-pointer"
-                          >
-                            Add
-                          </button>
-                        </div>
-                      )}
-
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {tags.map((tag) => (
-                          <span 
-                            key={tag}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-gray-100 text-gray-700 border border-gray-200"
-                          >
-                            {tag}
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveTag(tag)}
-                              className="hover:text-red-600 ml-0.5 cursor-pointer"
-                            >
-                              ×
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Share Link */}
-                    <div className="flex items-center justify-between font-semibold pt-2 border-t border-gray-100">
-                      <span className="text-gray-500 flex items-center gap-2">
-                        <Share2 className="w-4 h-4 text-gray-400" /> Share
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(window.location.href);
-                          successToast('User link copied to clipboard');
-                        }}
-                        className="text-emerald-700 font-bold hover:underline cursor-pointer"
-                      >
-                        Copy Link
-                      </button>
-                    </div>
-                  </div>
-
+                <div className="w-full lg:w-72 shrink-0">
+                  <ERPFormSidebar
+                    imageUrl={values.imageUrl}
+                    imageAlt={values.fullName || values.username}
+                    initials={getInitials(values.fullName, values.username)}
+                    uploadingImage={uploadingImage}
+                    onImageSelect={(file, previewUrl) => {
+                      setSelectedImageFile(file);
+                      setFieldValue('imageUrl', previewUrl);
+                    }}
+                    onImageRemove={() => {
+                      setSelectedImageFile(null);
+                      setFieldValue('imageUrl', '');
+                    }}
+                    attachments={attachments}
+                    onAddAttachment={(newAtt) => {
+                      setAttachments((prev) => [...prev, newAtt]);
+                      successToast(`File "${newAtt.name}" added to attachments`);
+                    }}
+                    onRemoveAttachment={(idx) => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                    tags={tags}
+                    onAddTag={(newTag) => {
+                      if (!tags.includes(newTag)) setTags([...tags, newTag]);
+                    }}
+                    onRemoveTag={(tag) => setTags((prev) => prev.filter((t) => t !== tag))}
+                    shareSuccessMessage="User link copied to clipboard"
+                  />
                 </div>
 
                 {/* ======================================================== */}
