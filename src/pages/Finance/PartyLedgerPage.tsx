@@ -21,6 +21,9 @@ import { ERPExportModal } from '../../components/ERPList/ERPExportModal';
 import { RecordPaymentModal } from '../../components/PartyLedger/RecordPaymentModal';
 import { CustomTable, type ColumnDef } from '../../components/CustomTable';
 import { PillTabs, type TabOption } from '../../components/motion/PillTabs';
+import { motion, AnimatePresence } from 'framer-motion';
+import Skeleton from '@mui/material/Skeleton';
+import { AnimatedNumber } from '../../components/motion/AnimatedNumber';
 
 export const PartyLedgerPageBase: React.FC = () => {
   const navigate = useNavigate();
@@ -442,71 +445,132 @@ export const PartyLedgerPageBase: React.FC = () => {
         </div>
 
         {/* TOP 4 SCENARIO KPI CARDS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 select-none">
-          {/* 1. Customer Credit (To Receive) */}
-          <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-emerald-800 text-xs font-bold uppercase tracking-wider">
-              <span>Customer Credit</span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">TO RECEIVE</span>
-            </div>
-            <div className="mt-2.5">
-              <p className="text-xl sm:text-2xl font-black font-mono text-emerald-950 tracking-tight">
-                {formatCurrency(scenarioTotals.customerCreditDue)}
-              </p>
-              <p className="text-[11px] text-emerald-700 mt-0.5 font-medium">
-                Pending collection from customers
-              </p>
-            </div>
-          </div>
+        <AnimatePresence mode="wait">
+          {loading ? (
+            <motion.div
+              key="party-kpi-skeleton"
+              initial={{ opacity: 0.4 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 select-none"
+            >
+              {[
+                'bg-emerald-50/40 border-emerald-200/60',
+                'bg-blue-50/40 border-blue-200/60',
+                'bg-rose-50/40 border-rose-200/60',
+                'bg-indigo-50/40 border-indigo-200/60',
+              ].map((cardStyle, i) => (
+                <div key={i} className={`${cardStyle} border rounded-2xl p-4 shadow-2xs flex flex-col justify-between min-h-[108px]`}>
+                  <div className="flex items-center justify-between">
+                    <Skeleton variant="text" width="46%" height={16} animation="wave" />
+                    <Skeleton variant="rounded" width={58} height={18} animation="wave" sx={{ borderRadius: '9999px' }} />
+                  </div>
+                  <div className="mt-2.5 space-y-1.5">
+                    <Skeleton variant="rounded" width="72%" height={30} animation="wave" sx={{ borderRadius: '6px' }} />
+                    <Skeleton variant="text" width="58%" height={14} animation="wave" />
+                  </div>
+                </div>
+              ))}
+            </motion.div>
+          ) : (
+            <motion.div
+              key="party-kpi-loaded"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.2 }}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 select-none"
+            >
+              {/* 1. Customer Credit (To Receive) */}
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: 0 }}
+                whileHover={{ y: -2, transition: { duration: 0.15 } }}
+                className="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between text-emerald-800 text-xs font-bold uppercase tracking-wider">
+                  <span>Customer Credit</span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">TO RECEIVE</span>
+                </div>
+                <div className="mt-2.5">
+                  <p className="text-xl sm:text-2xl font-black font-mono text-emerald-950 tracking-tight">
+                    <AnimatedNumber value={scenarioTotals.customerCreditDue} formatFn={(v) => formatCurrency(v)} duration={0.75} className="font-black" />
+                  </p>
+                  <p className="text-[11px] text-emerald-700 mt-0.5 font-medium">
+                    Pending collection from customers
+                  </p>
+                </div>
+              </motion.div>
 
-          {/* 2. Customer Advance (Held) */}
-          <div className="bg-blue-50/60 border border-blue-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-blue-800 text-xs font-bold uppercase tracking-wider">
-              <span>Customer Advance</span>
-              <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black">HELD</span>
-            </div>
-            <div className="mt-2.5">
-              <p className="text-xl sm:text-2xl font-black font-mono text-blue-950 tracking-tight">
-                {formatCurrency(scenarioTotals.customerAdvance)}
-              </p>
-              <p className="text-[11px] text-blue-700 mt-0.5 font-medium">
-                Advance received from customers
-              </p>
-            </div>
-          </div>
+              {/* 2. Customer Advance (Held) */}
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: 0.05 }}
+                whileHover={{ y: -2, transition: { duration: 0.15 } }}
+                className="bg-blue-50/60 border border-blue-200/80 rounded-2xl p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between text-blue-800 text-xs font-bold uppercase tracking-wider">
+                  <span>Customer Advance</span>
+                  <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black">HELD</span>
+                </div>
+                <div className="mt-2.5">
+                  <p className="text-xl sm:text-2xl font-black font-mono text-blue-950 tracking-tight">
+                    <AnimatedNumber value={scenarioTotals.customerAdvance} formatFn={(v) => formatCurrency(v)} duration={0.75} className="font-black" />
+                  </p>
+                  <p className="text-[11px] text-blue-700 mt-0.5 font-medium">
+                    Advance received from customers
+                  </p>
+                </div>
+              </motion.div>
 
-          {/* 3. Supplier Credit (To Pay) */}
-          <div className="bg-rose-50/60 border border-rose-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-rose-800 text-xs font-bold uppercase tracking-wider">
-              <span>Supplier Credit</span>
-              <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">TO PAY</span>
-            </div>
-            <div className="mt-2.5">
-              <p className="text-xl sm:text-2xl font-black font-mono text-rose-950 tracking-tight">
-                {formatCurrency(scenarioTotals.supplierCreditPayable)}
-              </p>
-              <p className="text-[11px] text-rose-700 mt-0.5 font-medium">
-                Pending payment to suppliers
-              </p>
-            </div>
-          </div>
+              {/* 3. Supplier Credit (To Pay) */}
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: 0.1 }}
+                whileHover={{ y: -2, transition: { duration: 0.15 } }}
+                className="bg-rose-50/60 border border-rose-200/80 rounded-2xl p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between text-rose-800 text-xs font-bold uppercase tracking-wider">
+                  <span>Supplier Credit</span>
+                  <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">TO PAY</span>
+                </div>
+                <div className="mt-2.5">
+                  <p className="text-xl sm:text-2xl font-black font-mono text-rose-950 tracking-tight">
+                    <AnimatedNumber value={scenarioTotals.supplierCreditPayable} formatFn={(v) => formatCurrency(v)} duration={0.75} className="font-black" />
+                  </p>
+                  <p className="text-[11px] text-rose-700 mt-0.5 font-medium">
+                    Pending payment to suppliers
+                  </p>
+                </div>
+              </motion.div>
 
-          {/* 4. Supplier Advance (Prepaid) */}
-          <div className="bg-indigo-50/60 border border-indigo-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-indigo-800 text-xs font-bold uppercase tracking-wider">
-              <span>Supplier Advance</span>
-              <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black">PREPAID</span>
-            </div>
-            <div className="mt-2.5">
-              <p className="text-xl sm:text-2xl font-black font-mono text-indigo-950 tracking-tight">
-                {formatCurrency(scenarioTotals.supplierAdvance)}
-              </p>
-              <p className="text-[11px] text-indigo-700 mt-0.5 font-medium">
-                Advance paid to suppliers
-              </p>
-            </div>
-          </div>
-        </div>
+              {/* 4. Supplier Advance (Prepaid) */}
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: 0.15 }}
+                whileHover={{ y: -2, transition: { duration: 0.15 } }}
+                className="bg-indigo-50/60 border border-indigo-200/80 rounded-2xl p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between text-indigo-800 text-xs font-bold uppercase tracking-wider">
+                  <span>Supplier Advance</span>
+                  <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black">PREPAID</span>
+                </div>
+                <div className="mt-2.5">
+                  <p className="text-xl sm:text-2xl font-black font-mono text-indigo-950 tracking-tight">
+                    <AnimatedNumber value={scenarioTotals.supplierAdvance} formatFn={(v) => formatCurrency(v)} duration={0.75} className="font-black" />
+                  </p>
+                  <p className="text-[11px] text-indigo-700 mt-0.5 font-medium">
+                    Advance paid to suppliers
+                  </p>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* CONTROLS: ANIMATED FILTER SWITCH, COMPANY & SEARCH */}
         <div className="bg-white/95 p-3 sm:p-3.5 rounded-2xl border border-gray-200/80 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">

@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Skeleton } from '@mui/material';
+import { motion, AnimatePresence } from 'framer-motion';
 import { 
   ChevronLeft, 
   ChevronRight, 
@@ -319,183 +320,217 @@ export function CustomTable<T extends Record<string, any>>({
             )}
           </thead>
 
-          <tbody className="divide-y divide-gray-100 text-sm">
+          <AnimatePresence mode="wait">
             {loading ? (
-              Array.from({ length: skeletonRows }).map((_, rowIndex) => (
-                <tr
-                  key={`custom-table-skeleton-${rowIndex}`}
-                  className="border-b border-gray-100 last:border-b-0"
-                >
-                  {selectable && (
-                    <td className="py-3.5 px-4 text-center w-10">
-                      <Skeleton
-                        variant="rectangular"
-                        width={16}
-                        height={16}
-                        sx={{ borderRadius: '4px', mx: 'auto' }}
-                        animation="wave"
-                      />
-                    </td>
-                  )}
+              <motion.tbody
+                key="custom-table-loading"
+                initial={{ opacity: 0.4 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className="divide-y divide-gray-100 text-sm"
+              >
+                {Array.from({ length: skeletonRows }).map((_, rowIndex) => (
+                  <tr
+                    key={`custom-table-skeleton-${rowIndex}`}
+                    className="border-b border-gray-100 last:border-b-0"
+                  >
+                    {selectable && (
+                      <td className="py-3.5 px-4 text-center w-10">
+                        <Skeleton
+                          variant="rectangular"
+                          width={16}
+                          height={16}
+                          sx={{ borderRadius: '4px', mx: 'auto' }}
+                          animation="wave"
+                        />
+                      </td>
+                    )}
 
-                  {columns.map((col, colIndex) => {
-                    const colW = colWidths[col.key] ? `${colWidths[col.key]}px` : col.width;
-                    const isRight = col.align === 'right';
-                    const isCenter = col.align === 'center';
-                    const keyLower = (col.key || '').toLowerCase();
+                    {columns.map((col, colIndex) => {
+                      const colW = colWidths[col.key] ? `${colWidths[col.key]}px` : col.width;
+                      const isRight = col.align === 'right';
+                      const isCenter = col.align === 'center';
+                      const keyLower = (col.key || '').toLowerCase();
 
-                    // Render status badge skeleton if key contains status
-                    if (keyLower.includes('status')) {
+                      // Render status badge skeleton if key contains status
+                      if (keyLower.includes('status')) {
+                        return (
+                          <td
+                            key={col.key || colIndex}
+                            style={colW ? { width: colW, minWidth: colW, maxWidth: colW } : undefined}
+                            className="py-3.5 px-4"
+                          >
+                            <div className={`flex items-center ${isRight ? 'justify-end' : isCenter ? 'justify-center' : 'justify-start'}`}>
+                              <Skeleton
+                                variant="rounded"
+                                width={72}
+                                height={22}
+                                sx={{ borderRadius: '9999px' }}
+                                animation="wave"
+                              />
+                            </div>
+                          </td>
+                        );
+                      }
+
+                      // Render action icons skeleton if key contains action
+                      if (keyLower.includes('action')) {
+                        return (
+                          <td
+                            key={col.key || colIndex}
+                            style={colW ? { width: colW, minWidth: colW, maxWidth: colW } : undefined}
+                            className="py-3.5 px-4"
+                          >
+                            <div className="flex items-center justify-end gap-2">
+                              <Skeleton variant="circular" width={22} height={22} animation="wave" />
+                              <Skeleton variant="circular" width={22} height={22} animation="wave" />
+                            </div>
+                          </td>
+                        );
+                      }
+
+                      // Vary width realistically based on column and row
+                      let skeletonWidth: string | number = '70%';
+                      if (isCenter) {
+                        skeletonWidth = '45%';
+                      } else if (isRight) {
+                        skeletonWidth = '50%';
+                      } else if (
+                        keyLower.includes('name') ||
+                        keyLower.includes('title') ||
+                        keyLower.includes('item') ||
+                        keyLower.includes('desc')
+                      ) {
+                        skeletonWidth = rowIndex % 2 === 0 ? '85%' : '70%';
+                      } else if (
+                        keyLower.includes('code') ||
+                        keyLower.includes('id') ||
+                        keyLower.includes('sku') ||
+                        keyLower.includes('group') ||
+                        keyLower.includes('location') ||
+                        keyLower.includes('uom') ||
+                        keyLower.includes('unit')
+                      ) {
+                        skeletonWidth = rowIndex % 2 === 0 ? '55%' : '45%';
+                      } else {
+                        const widths = ['65%', '80%', '50%', '75%', '60%'];
+                        skeletonWidth = widths[(rowIndex + colIndex) % widths.length];
+                      }
+
                       return (
                         <td
                           key={col.key || colIndex}
                           style={colW ? { width: colW, minWidth: colW, maxWidth: colW } : undefined}
-                          className="py-3.5 px-4"
+                          className={`py-3.5 px-4 ${
+                            isRight
+                              ? 'text-right'
+                              : isCenter
+                              ? 'text-center'
+                              : 'text-left'
+                          }`}
                         >
-                          <div className={`flex items-center ${isRight ? 'justify-end' : isCenter ? 'justify-center' : 'justify-start'}`}>
+                          <div className={`flex items-center ${
+                            isRight
+                              ? 'justify-end'
+                              : isCenter
+                              ? 'justify-center'
+                              : 'justify-start'
+                          }`}>
                             <Skeleton
-                              variant="rounded"
-                              width={72}
+                              variant="text"
+                              width={skeletonWidth}
                               height={22}
-                              sx={{ borderRadius: '9999px' }}
+                              sx={{ borderRadius: '4px' }}
                               animation="wave"
                             />
                           </div>
                         </td>
                       );
-                    }
-
-                    // Render action icons skeleton if key contains action
-                    if (keyLower.includes('action')) {
-                      return (
-                        <td
-                          key={col.key || colIndex}
-                          style={colW ? { width: colW, minWidth: colW, maxWidth: colW } : undefined}
-                          className="py-3.5 px-4"
-                        >
-                          <div className="flex items-center justify-end gap-2">
-                            <Skeleton variant="circular" width={22} height={22} animation="wave" />
-                            <Skeleton variant="circular" width={22} height={22} animation="wave" />
-                          </div>
-                        </td>
-                      );
-                    }
-
-                    // Vary width realistically based on column and row
-                    let skeletonWidth: string | number = '70%';
-                    if (isCenter) {
-                      skeletonWidth = '45%';
-                    } else if (isRight) {
-                      skeletonWidth = '50%';
-                    } else if (
-                      keyLower.includes('name') ||
-                      keyLower.includes('title') ||
-                      keyLower.includes('item') ||
-                      keyLower.includes('desc')
-                    ) {
-                      skeletonWidth = rowIndex % 2 === 0 ? '85%' : '70%';
-                    } else if (
-                      keyLower.includes('code') ||
-                      keyLower.includes('id') ||
-                      keyLower.includes('sku') ||
-                      keyLower.includes('group') ||
-                      keyLower.includes('location') ||
-                      keyLower.includes('uom') ||
-                      keyLower.includes('unit')
-                    ) {
-                      skeletonWidth = rowIndex % 2 === 0 ? '55%' : '45%';
-                    } else {
-                      const widths = ['65%', '80%', '50%', '75%', '60%'];
-                      skeletonWidth = widths[(rowIndex + colIndex) % widths.length];
-                    }
-
-                    return (
-                      <td
-                        key={col.key || colIndex}
-                        style={colW ? { width: colW, minWidth: colW, maxWidth: colW } : undefined}
-                        className={`py-3.5 px-4 ${
-                          isRight 
-                            ? 'text-right' 
-                            : isCenter 
-                            ? 'text-center' 
-                            : 'text-left'
-                        }`}
-                      >
-                        <div className={`flex items-center ${
-                          isRight 
-                            ? 'justify-end' 
-                            : isCenter 
-                            ? 'justify-center' 
-                            : 'justify-start'
-                        }`}>
-                          <Skeleton
-                            variant="text"
-                            width={skeletonWidth}
-                            height={22}
-                            sx={{ borderRadius: '4px' }}
-                            animation="wave"
-                          />
-                        </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))
-            ) : currentPageData.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length + (selectable ? 1 : 0)} className="py-12 text-center text-gray-400">
-                  {emptyText}
-                </td>
-              </tr>
-            ) : (
-              currentPageData.map((row, idx) => {
-                const rowId = String(row[idField] || idx);
-                const isSelected = activeSelectedIds.includes(rowId);
-
-                return (
-                  <tr
-                    key={rowId}
-                    onClick={() => onRowClick && onRowClick(row)}
-                    className={`hover:bg-primary-50/30 transition-all ${
-                      isSelected ? 'bg-primary-50/50 border-l-2 border-l-primary-600' : ''
-                    } ${onRowClick ? 'cursor-pointer' : ''}`}
-                  >
-                    {selectable && (
-                      <td className="py-3 px-4 text-center" onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={(e) => handleSelectRow(rowId, e)}
-                          className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 cursor-pointer accent-primary-600"
-                        />
-                      </td>
-                    )}
-
-                    {columns.map((col) => {
-                      const val = row[col.key];
-                      const colW = colWidths[col.key] ? `${colWidths[col.key]}px` : col.width;
-                      return (
-                        <td
-                          key={col.key}
-                          style={colW ? { width: colW, minWidth: colW, maxWidth: colW } : undefined}
-                          title={!col.render && (typeof val === 'string' || typeof val === 'number') ? String(val) : undefined}
-                          className={`py-3 px-4 overflow-hidden truncate ${
-                            col.align === 'right' 
-                              ? 'text-right' 
-                              : col.align === 'center' 
-                              ? 'text-center' 
-                              : 'text-left'
-                          }`}
-                        >
-                          {col.render ? col.render(val, row, idx) : (val ?? '-')}
-                        </td>
-                      );
                     })}
                   </tr>
-                );
-              })
+                ))}
+              </motion.tbody>
+            ) : currentPageData.length === 0 ? (
+              <motion.tbody
+                key="custom-table-empty"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="divide-y divide-gray-100 text-sm"
+              >
+                <tr>
+                  <td colSpan={columns.length + (selectable ? 1 : 0)} className="py-12 text-center text-gray-400">
+                    {emptyText}
+                  </td>
+                </tr>
+              </motion.tbody>
+            ) : (
+              <motion.tbody
+                key={`custom-table-data-p${validCurrentPage}-${sortKey || 'none'}-${sortDirection}`}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="divide-y divide-gray-100 text-sm"
+              >
+                {currentPageData.map((row, idx) => {
+                  const rowId = String(row[idField] || idx);
+                  const isSelected = activeSelectedIds.includes(rowId);
+
+                  return (
+                    <motion.tr
+                      key={rowId}
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.22,
+                        delay: Math.min(idx * 0.015, 0.2),
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      onClick={() => onRowClick && onRowClick(row)}
+                      className={`hover:bg-primary-50/30 transition-colors ${
+                        isSelected ? 'bg-primary-50/50 border-l-2 border-l-primary-600' : ''
+                      } ${onRowClick ? 'cursor-pointer' : ''}`}
+                    >
+                      {selectable && (
+                        <td className="py-3 px-4 text-center" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={(e) => handleSelectRow(rowId, e)}
+                            className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 cursor-pointer accent-primary-600"
+                          />
+                        </td>
+                      )}
+
+                      {columns.map((col) => {
+                        const val = row[col.key];
+                        const colW = colWidths[col.key] ? `${colWidths[col.key]}px` : col.width;
+                        return (
+                          <td
+                            key={col.key}
+                            style={colW ? { width: colW, minWidth: colW, maxWidth: colW } : undefined}
+                            title={!col.render && (typeof val === 'string' || typeof val === 'number') ? String(val) : undefined}
+                            className={`py-3 px-4 overflow-hidden truncate ${
+                              col.align === 'right'
+                                ? 'text-right'
+                                : col.align === 'center'
+                                ? 'text-center'
+                                : 'text-left'
+                            }`}
+                          >
+                            {col.render ? col.render(val, row, idx) : (val ?? '-')}
+                          </td>
+                        );
+                      })}
+                    </motion.tr>
+                  );
+                })}
+              </motion.tbody>
             )}
-          </tbody>
+          </AnimatePresence>
           {footerContent && !loading && currentPageData.length > 0 && (
             <tfoot>{footerContent}</tfoot>
           )}

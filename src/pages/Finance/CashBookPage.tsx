@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import Skeleton from '@mui/material/Skeleton';
 import { 
   Landmark, 
   Wallet, 
@@ -675,6 +676,7 @@ const CashBookPageBase: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {/* 1. Cash at Store */}
         <StatSparkCard
+          loading={loading}
           title="Cash at Store"
           value={summary?.currentStoreCash || 0}
           prefix={symbol ? `${symbol} ` : 'USh '}
@@ -690,6 +692,7 @@ const CashBookPageBase: React.FC = () => {
 
         {/* 2. Bank Balance */}
         <StatSparkCard
+          loading={loading}
           title="Bank Balance"
           value={summary?.currentBankBalance || 0}
           prefix={symbol ? `${symbol} ` : 'USh '}
@@ -702,6 +705,7 @@ const CashBookPageBase: React.FC = () => {
 
         {/* 3. Airtel / Mobile Money */}
         <StatSparkCard
+          loading={loading}
           title="Airtel / Mobile Money"
           value={summary?.currentAirtelBalance || 0}
           prefix={symbol ? `${symbol} ` : 'USh '}
@@ -714,6 +718,7 @@ const CashBookPageBase: React.FC = () => {
 
         {/* 4. Customer Credit Outstanding */}
         <StatSparkCard
+          loading={loading}
           title="Customer Credit"
           value={summary?.totalCreditReceivable || 0}
           prefix={symbol ? `${symbol} ` : 'USh '}
@@ -726,6 +731,7 @@ const CashBookPageBase: React.FC = () => {
 
         {/* 5. Supplier Credit (Payable) */}
         <StatSparkCard
+          loading={loading}
           title="Supplier Payables"
           value={summary?.totalCreditPayable || 0}
           prefix={symbol ? `${symbol} ` : 'USh '}
@@ -743,6 +749,7 @@ const CashBookPageBase: React.FC = () => {
           title="Click to view live Bin Report & Stock Valuation"
         >
           <StatSparkCard
+            loading={loading}
             title="Stock Valuation"
             value={summary?.stockValuation || 0}
             prefix={symbol ? `${symbol} ` : 'USh '}
@@ -940,14 +947,21 @@ const CashBookPageBase: React.FC = () => {
 
             <tbody className="divide-y divide-gray-100 font-mono text-xs">
               {loading ? (
-                <tr>
-                  <td colSpan={16} className="py-16 text-center text-gray-500 font-sans">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <RefreshCw className="w-8 h-8 animate-spin text-emerald-600" />
-                      <span className="text-sm font-semibold">Balancing accounts & computing cash ledgers...</span>
-                    </div>
-                  </td>
-                </tr>
+                Array.from({ length: 8 }).map((_, skIdx) => (
+                  <tr key={`cb-skeleton-${skIdx}`} className="border-b border-gray-100">
+                    {Array.from({ length: 16 }).map((__, colIdx) => (
+                      <td key={colIdx} className="py-3.5 px-3">
+                        <Skeleton
+                          variant="text"
+                          width={colIdx === 0 ? 18 : colIdx === 1 ? 68 : '70%'}
+                          height={20}
+                          animation="wave"
+                          sx={colIdx >= 2 ? { ml: 'auto' } : undefined}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))
               ) : displayedDays.length === 0 ? (
                 <tr>
                   <td colSpan={16} className="py-16 text-center text-gray-500 font-sans">

@@ -8,6 +8,7 @@ interface AnimatedNumberProps {
   suffix?: string;
   decimals?: number;
   className?: string;
+  formatFn?: (val: number) => string;
 }
 
 export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
@@ -17,6 +18,7 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
   suffix = '',
   decimals = 0,
   className = '',
+  formatFn,
 }) => {
   const [displayValue, setDisplayValue] = useState<number>(value);
   const prevValueRef = useRef<number>(value);
@@ -36,16 +38,24 @@ export const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
     return () => controls.stop();
   }, [value, duration]);
 
-  const formatted = displayValue.toLocaleString('en-US', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  const formatted = formatFn
+    ? formatFn(Math.abs(displayValue - value) < 0.01 ? value : displayValue)
+    : displayValue.toLocaleString('en-US', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      });
 
   return (
     <span className={`tabular-nums font-semibold ${className}`}>
-      {prefix}
-      {formatted}
-      {suffix}
+      {formatFn ? (
+        formatted
+      ) : (
+        <>
+          {prefix}
+          {formatted}
+          {suffix}
+        </>
+      )}
     </span>
   );
 };

@@ -31,6 +31,9 @@ import { getInvoiceImportColumns, PURCHASE_INVOICE_IMPORT_SAMPLE_DATA, SALES_INV
 import { CancelInvoiceConfirmModal } from './CancelInvoiceConfirmModal';
 import { SubmitInvoiceConfirmModal } from './SubmitInvoiceConfirmModal';
 import Tooltip from '@mui/material/Tooltip';
+import Skeleton from '@mui/material/Skeleton';
+import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatedNumber } from './motion/AnimatedNumber';
 
 export interface InvoiceListProps {
   fixedType?: 'SALES' | 'PURCHASE';
@@ -609,55 +612,127 @@ const InvoiceListBase: React.FC<InvoiceListProps> = ({ fixedType: propFixedType 
       cancellingBulk={cancellingBulk}
 
       topContent={
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-2 select-none">
-          {/* Total Turnover / Spend */}
-          <div className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase tracking-wider">
-              <span>{fixedType === 'PURCHASE' ? 'Total Purchases' : 'Total Revenue'}</span>
-              <TrendingUp className="w-4 h-4 text-emerald-600" />
-            </div>
-            <div className="mt-2">
-              <p className="text-xl font-extrabold text-gray-900 tracking-tight">{format(grandTotal)}</p>
-              <p className="text-[11px] text-gray-400 mt-0.5">{activeInvoices.length} {activeInvoices.length === 1 ? 'Invoice' : 'Invoices'}</p>
-            </div>
-          </div>
+        <AnimatePresence mode="wait">
+          {loading ? (
+            <motion.div
+              key="invoice-kpi-skeleton"
+              initial={{ opacity: 0.4 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-2 select-none"
+            >
+              {[
+                'bg-white border-gray-200/80',
+                'bg-emerald-50/40 border-emerald-200/60',
+                'bg-amber-50/40 border-amber-200/60',
+                'bg-blue-50/40 border-blue-200/60',
+              ].map((cardStyle, i) => (
+                <div
+                  key={i}
+                  className={`${cardStyle} border rounded-2xl p-4 shadow-2xs flex flex-col justify-between min-h-[104px]`}
+                >
+                  <div className="flex items-center justify-between">
+                    <Skeleton variant="text" width="48%" height={16} animation="wave" />
+                    <Skeleton variant="circular" width={18} height={18} animation="wave" />
+                  </div>
+                  <div className="mt-2 space-y-1.5">
+                    <Skeleton variant="rounded" width="70%" height={28} animation="wave" sx={{ borderRadius: '6px' }} />
+                    <Skeleton variant="text" width="40%" height={14} animation="wave" />
+                  </div>
+                </div>
+              ))}
+            </motion.div>
+          ) : (
+            <motion.div
+              key="invoice-kpi-loaded"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.2 }}
+              className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-2 select-none"
+            >
+              {/* Total Turnover / Spend */}
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.26, delay: 0, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={{ y: -2, transition: { duration: 0.16 } }}
+                className="bg-white border border-gray-200/80 rounded-2xl p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between text-gray-500 text-xs font-semibold uppercase tracking-wider">
+                  <span>{fixedType === 'PURCHASE' ? 'Total Purchases' : 'Total Revenue'}</span>
+                  <TrendingUp className="w-4 h-4 text-emerald-600" />
+                </div>
+                <div className="mt-2">
+                  <p className="text-xl font-extrabold text-gray-900 tracking-tight">
+                    <AnimatedNumber value={grandTotal} formatFn={format} duration={0.75} className="font-extrabold" />
+                  </p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">{activeInvoices.length} {activeInvoices.length === 1 ? 'Invoice' : 'Invoices'}</p>
+                </div>
+              </motion.div>
 
-          {/* Cash Settlement */}
-          <div className="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-emerald-800 text-xs font-bold uppercase tracking-wider">
-              <span>Cash Settled</span>
-              <span className="px-1.5 py-0.2 rounded-full bg-emerald-600 text-white text-[10px] font-black">CASH</span>
-            </div>
-            <div className="mt-2">
-              <p className="text-xl font-extrabold text-emerald-900 tracking-tight">{format(cashTotal)}</p>
-              <p className="text-[11px] text-emerald-700 mt-0.5">Instant Settlement</p>
-            </div>
-          </div>
+              {/* Cash Settlement */}
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.26, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={{ y: -2, transition: { duration: 0.16 } }}
+                className="bg-emerald-50/60 border border-emerald-200/80 rounded-2xl p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between text-emerald-800 text-xs font-bold uppercase tracking-wider">
+                  <span>Cash Settled</span>
+                  <span className="px-1.5 py-0.2 rounded-full bg-emerald-600 text-white text-[10px] font-black">CASH</span>
+                </div>
+                <div className="mt-2">
+                  <p className="text-xl font-extrabold text-emerald-900 tracking-tight">
+                    <AnimatedNumber value={cashTotal} formatFn={format} duration={0.75} className="font-extrabold" />
+                  </p>
+                  <p className="text-[11px] text-emerald-700 mt-0.5">Instant Settlement</p>
+                </div>
+              </motion.div>
 
-          {/* Credit Outstanding */}
-          <div className="bg-amber-50/60 border border-amber-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-amber-800 text-xs font-bold uppercase tracking-wider">
-              <span>Credit Balance</span>
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-600 text-white text-[10px] font-black">CREDIT</span>
-            </div>
-            <div className="mt-2">
-              <p className="text-xl font-extrabold text-amber-900 tracking-tight">{format(creditTotal)}</p>
-              <p className="text-[11px] text-amber-700 mt-0.5">Payment Pending</p>
-            </div>
-          </div>
+              {/* Credit Outstanding */}
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.26, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={{ y: -2, transition: { duration: 0.16 } }}
+                className="bg-amber-50/60 border border-amber-200/80 rounded-2xl p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between text-amber-800 text-xs font-bold uppercase tracking-wider">
+                  <span>Credit Balance</span>
+                  <span className="px-1.5 py-0.2 rounded-full bg-amber-600 text-white text-[10px] font-black">CREDIT</span>
+                </div>
+                <div className="mt-2">
+                  <p className="text-xl font-extrabold text-amber-900 tracking-tight">
+                    <AnimatedNumber value={creditTotal} formatFn={format} duration={0.75} className="font-extrabold" />
+                  </p>
+                  <p className="text-[11px] text-amber-700 mt-0.5">Payment Pending</p>
+                </div>
+              </motion.div>
 
-          {/* Bank / Wire */}
-          <div className="bg-blue-50/60 border border-blue-200/80 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
-            <div className="flex items-center justify-between text-blue-800 text-xs font-bold uppercase tracking-wider">
-              <span>Bank Transfers</span>
-              <Wallet className="w-4 h-4 text-blue-600" />
-            </div>
-            <div className="mt-2">
-              <p className="text-xl font-extrabold text-blue-900 tracking-tight">{format(bankTotal)}</p>
-              <p className="text-[11px] text-blue-700 mt-0.5">Online / Wire</p>
-            </div>
-          </div>
-        </div>
+              {/* Bank / Wire */}
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.26, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={{ y: -2, transition: { duration: 0.16 } }}
+                className="bg-blue-50/60 border border-blue-200/80 rounded-2xl p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between text-blue-800 text-xs font-bold uppercase tracking-wider">
+                  <span>Bank Transfers</span>
+                  <Wallet className="w-4 h-4 text-blue-600" />
+                </div>
+                <div className="mt-2">
+                  <p className="text-xl font-extrabold text-blue-900 tracking-tight">
+                    <AnimatedNumber value={bankTotal} formatFn={format} duration={0.75} className="font-extrabold" />
+                  </p>
+                  <p className="text-[11px] text-blue-700 mt-0.5">Online / Wire</p>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       }
     />
 

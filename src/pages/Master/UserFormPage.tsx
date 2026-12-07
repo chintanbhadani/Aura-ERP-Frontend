@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
-import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar } from '../../components/ERPForm';
 import WithAuth from '../../components/WithAuth';
 import { ModuleName, Permission } from '../../helper/constants';
@@ -361,17 +360,6 @@ export const UserFormPageBase: React.FC = () => {
     return (parts[0][0] + parts[1][0]).toUpperCase();
   };
 
-  if (loading) {
-    return (
-      <DashboardLayout>
-        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3 text-gray-500">
-          <Loader2 className="w-8 h-8 animate-spin text-emerald-600" />
-          <p className="text-sm font-semibold">Loading user details...</p>
-        </div>
-      </DashboardLayout>
-    );
-  }
-
   return (
     <>
       <Formik
@@ -383,6 +371,8 @@ export const UserFormPageBase: React.FC = () => {
       >
         {({ values, handleChange, handleBlur, setFieldValue, dirty, isSubmitting, errors, touched }) => (
           <ERPFormPageLayout
+            loading={loading}
+            hasSidebar
             recordCode={values.employeeId ? `EMP-${values.employeeId}` : (isEditMode ? 'USR-001' : undefined)}
             header={
               <ERPFormHeader

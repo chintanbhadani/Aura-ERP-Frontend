@@ -1,5 +1,6 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Skeleton } from '@mui/material';
 import { AnimatedNumber } from './AnimatedNumber';
 
 interface StatSparkCardProps {
@@ -16,6 +17,7 @@ interface StatSparkCardProps {
   sparklineData?: number[];
   icon?: React.ElementType;
   className?: string;
+  loading?: boolean;
 }
 
 export const StatSparkCard: React.FC<StatSparkCardProps> = ({
@@ -29,6 +31,7 @@ export const StatSparkCard: React.FC<StatSparkCardProps> = ({
   sparklineData = [10, 14, 12, 19, 16, 22, 28],
   icon: Icon,
   className = '',
+  loading = false,
 }) => {
   const min = Math.min(...sparklineData);
   const max = Math.max(...sparklineData) || 1;
@@ -84,21 +87,48 @@ export const StatSparkCard: React.FC<StatSparkCardProps> = ({
       </div>
 
       {/* Center Value */}
-      <div className="my-2">
-        <AnimatedNumber
-          value={value}
-          prefix={prefix}
-          suffix={suffix}
-          decimals={decimals}
-          className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight block"
-        />
+      <div className="my-2 min-h-[38px] flex items-center">
+        <AnimatePresence mode="wait">
+          {loading ? (
+            <motion.div
+              key="stat-skeleton"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="w-full"
+            >
+              <Skeleton variant="rounded" width="75%" height={30} animation="wave" sx={{ borderRadius: '8px' }} />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="stat-value"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22 }}
+              className="w-full"
+            >
+              <AnimatedNumber
+                value={value}
+                prefix={prefix}
+                suffix={suffix}
+                decimals={decimals}
+                className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight block"
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Bottom Sparkline & Subtitle */}
       <div className="flex items-end justify-between gap-3 pt-2 border-t border-gray-50 mt-1">
-        <span className="text-[11px] font-medium text-gray-400 truncate">
-          {subtitle || 'Updated just now'}
-        </span>
+        {loading ? (
+          <Skeleton variant="text" width="55%" height={16} animation="wave" />
+        ) : (
+          <span className="text-[11px] font-medium text-gray-400 truncate">
+            {subtitle || 'Updated just now'}
+          </span>
+        )}
 
         {/* Sparkline SVG */}
         <div className="w-[100px] h-[32px] shrink-0">

@@ -181,6 +181,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
   const [units, setUnits] = useState<Unit[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [existingInvoice, setExistingInvoice] = useState<any>(null);
+  const [loadingInvoice, setLoadingInvoice] = useState<boolean>(Boolean(invoiceId));
 
   // Quick modals for on-the-fly adding
   const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
@@ -274,6 +275,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
   };
 
   const loadExistingInvoice = async (id: string) => {
+    setLoadingInvoice(true);
     try {
       const inv = await fetchInvoiceById(id);
       if (inv) {
@@ -292,6 +294,8 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
       }
     } catch (err) {
       console.error('Failed to load existing invoice', err);
+    } finally {
+      setLoadingInvoice(false);
     }
   };
 
@@ -1011,6 +1015,8 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
 
         return (
           <ERPFormPageLayout
+            loading={loadingInvoice}
+            hasSidebar
             recordCode={recordCode}
             header={
               <ERPFormHeader

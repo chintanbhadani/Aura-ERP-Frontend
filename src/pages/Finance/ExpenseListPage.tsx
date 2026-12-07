@@ -29,8 +29,11 @@ import {
   DialogTitle, 
   DialogContent, 
   DialogActions, 
-  Button 
+  Button,
+  Skeleton
 } from '@mui/material';
+import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatedNumber } from '../../components/motion/AnimatedNumber';
 import WithAuth from '../../components/WithAuth';
 import { ModuleName, Permission } from '../../helper/constants';
 import { formatFullDateTime } from '../../helper/helper';
@@ -481,37 +484,90 @@ const ExpenseListPageBase: React.FC = () => {
           </div>
         }
         topContent={
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pb-1">
-            <div className="bg-white p-4.5 rounded-2xl border border-gray-200/80 shadow-2xs flex items-center gap-4 transition-all hover:shadow-xs">
-              <div className="w-11 h-11 bg-primary-50 text-primary border border-primary-100/60 rounded-xl flex items-center justify-center font-bold text-xl shrink-0">
-                {symbol}
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Total Expenses</p>
-                <h3 className="text-xl sm:text-2xl font-bold text-gray-900 mt-0.5 tracking-tight truncate">{format(totalAmount)}</h3>
-              </div>
-            </div>
+          <AnimatePresence mode="wait">
+            {loading ? (
+              <motion.div
+                key="exp-kpi-skeleton"
+                initial={{ opacity: 0.4 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className="grid grid-cols-1 sm:grid-cols-3 gap-4 pb-1"
+              >
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="bg-white p-4.5 rounded-2xl border border-gray-200/80 shadow-2xs flex items-center gap-4">
+                    <Skeleton variant="rounded" width={44} height={44} animation="wave" sx={{ borderRadius: '12px', flexShrink: 0 }} />
+                    <div className="flex-1 space-y-1.5">
+                      <Skeleton variant="text" width="45%" height={14} animation="wave" />
+                      <Skeleton variant="rounded" width="70%" height={28} animation="wave" sx={{ borderRadius: '6px' }} />
+                    </div>
+                  </div>
+                ))}
+              </motion.div>
+            ) : (
+              <motion.div
+                key="exp-kpi-loaded"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.2 }}
+                className="grid grid-cols-1 sm:grid-cols-3 gap-4 pb-1"
+              >
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.24, delay: 0 }}
+                  whileHover={{ y: -2, transition: { duration: 0.15 } }}
+                  className="bg-white p-4.5 rounded-2xl border border-gray-200/80 shadow-2xs flex items-center gap-4 transition-shadow hover:shadow-sm"
+                >
+                  <div className="w-11 h-11 bg-primary-50 text-primary border border-primary-100/60 rounded-xl flex items-center justify-center font-bold text-xl shrink-0">
+                    {symbol}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Total Expenses</p>
+                    <h3 className="text-xl sm:text-2xl font-bold text-gray-900 mt-0.5 tracking-tight truncate">
+                      <AnimatedNumber value={totalAmount} formatFn={format} duration={0.75} className="font-bold" />
+                    </h3>
+                  </div>
+                </motion.div>
 
-            <div className="bg-white p-4.5 rounded-2xl border border-gray-200/80 shadow-2xs flex items-center gap-4 transition-all hover:shadow-xs">
-              <div className="w-11 h-11 bg-emerald-50 text-emerald-600 border border-emerald-100/60 rounded-xl flex items-center justify-center shrink-0">
-                <TrendingUp className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Today's Expenses</p>
-                <h3 className="text-xl sm:text-2xl font-bold text-gray-900 mt-0.5 tracking-tight truncate">{format(todayAmount)}</h3>
-              </div>
-            </div>
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.24, delay: 0.05 }}
+                  whileHover={{ y: -2, transition: { duration: 0.15 } }}
+                  className="bg-white p-4.5 rounded-2xl border border-gray-200/80 shadow-2xs flex items-center gap-4 transition-shadow hover:shadow-sm"
+                >
+                  <div className="w-11 h-11 bg-emerald-50 text-emerald-600 border border-emerald-100/60 rounded-xl flex items-center justify-center shrink-0">
+                    <TrendingUp className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Today's Expenses</p>
+                    <h3 className="text-xl sm:text-2xl font-bold text-gray-900 mt-0.5 tracking-tight truncate">
+                      <AnimatedNumber value={todayAmount} formatFn={format} duration={0.75} className="font-bold" />
+                    </h3>
+                  </div>
+                </motion.div>
 
-            <div className="bg-white p-4.5 rounded-2xl border border-gray-200/80 shadow-2xs flex items-center gap-4 transition-all hover:shadow-xs">
-              <div className="w-11 h-11 bg-purple-50 text-purple-600 border border-purple-100/60 rounded-xl flex items-center justify-center shrink-0">
-                <Receipt className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Total Records</p>
-                <h3 className="text-xl sm:text-2xl font-bold text-gray-900 mt-0.5 tracking-tight truncate">{filteredExpenses.length}</h3>
-              </div>
-            </div>
-          </div>
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.24, delay: 0.1 }}
+                  whileHover={{ y: -2, transition: { duration: 0.15 } }}
+                  className="bg-white p-4.5 rounded-2xl border border-gray-200/80 shadow-2xs flex items-center gap-4 transition-shadow hover:shadow-sm"
+                >
+                  <div className="w-11 h-11 bg-purple-50 text-purple-600 border border-purple-100/60 rounded-xl flex items-center justify-center shrink-0">
+                    <Receipt className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Total Records</p>
+                    <h3 className="text-xl sm:text-2xl font-bold text-gray-900 mt-0.5 tracking-tight truncate">
+                      <AnimatedNumber value={filteredExpenses.length} duration={0.6} className="font-bold" />
+                    </h3>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         }
       />
 

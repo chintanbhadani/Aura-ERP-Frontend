@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
-import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar, type SidebarAttachmentItem } from '../../components/ERPForm';
 import { FormCommentsAndActivity, triggerActivityRefresh } from '../../components/FormCommentsAndActivity';
 import WithAuth from '../../components/WithAuth';
@@ -18,7 +17,6 @@ import { successToast, errorToast } from '../../helper/toast';
 import { TextFieldComponent } from '../../components/input/index';
 import { 
   UserPlus, 
-  Loader2, 
   Layers 
 } from 'lucide-react';
 
@@ -121,17 +119,6 @@ const SubPartOfFormPageBase: React.FC = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <DashboardLayout>
-        <div className="flex items-center justify-center h-full text-gray-500 text-sm gap-2">
-          <Loader2 className="w-5 h-5 animate-spin text-primary-600" />
-          <span>Loading Sub Part Of details...</span>
-        </div>
-      </DashboardLayout>
-    );
-  }
-
   return (
     <Formik
       innerRef={formikRef}
@@ -142,6 +129,8 @@ const SubPartOfFormPageBase: React.FC = () => {
     >
       {({ values, handleChange, handleBlur, setFieldValue, dirty, isSubmitting }) => (
         <ERPFormPageLayout
+          loading={loading}
+          hasSidebar
           recordCode={initialValues?.id ? `SUBPARTOF-${initialValues.id}` : (isEditMode ? 'SUBPARTOF-001' : undefined)}
           header={
             <ERPFormHeader

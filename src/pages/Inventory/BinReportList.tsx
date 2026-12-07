@@ -8,6 +8,9 @@ import WithAuth from '../../components/WithAuth';
 import { ModuleName, Permission } from '../../helper/constants';
 import { formatFullDateTime } from '../../helper/helper';
 import { useCurrency } from '../../helper/currency';
+import Skeleton from '@mui/material/Skeleton';
+import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatedNumber } from '../../components/motion/AnimatedNumber';
 import { 
   Boxes, 
   FileSpreadsheet, 
@@ -559,63 +562,117 @@ function BinReportListBase() {
 
       // Top Content: Summary Cards for Stock Valuation, Sales Valuation & Net Invoiced Balance
       topContent={
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pb-2">
-          {/* 1. Total Cost Valuation */}
-          <div className="bg-gradient-to-br from-emerald-500/10 via-emerald-50/60 to-white p-4.5 rounded-2xl border border-emerald-200/80 shadow-2xs flex items-center gap-4 transition-all hover:shadow-xs">
-            <div className="w-12 h-12 bg-emerald-600 text-white rounded-2xl flex items-center justify-center font-black text-lg shadow-md shadow-emerald-600/20 shrink-0">
-              {symbol || 'USh'}
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-900/70">Cost Valuation</p>
-              <h3 className="text-xl sm:text-2xl font-black text-emerald-950 mt-0.5 tracking-tight truncate">
-                {format(totalStockValuation)}
-              </h3>
-              <p className="text-[10px] text-emerald-700/80 font-medium">Physical stock × Purchase rate</p>
-            </div>
-          </div>
+        <AnimatePresence mode="wait">
+          {loading ? (
+            <motion.div
+              key="bin-kpi-skeleton"
+              initial={{ opacity: 0.4 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pb-2"
+            >
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="bg-white p-4.5 rounded-2xl border border-gray-200/80 shadow-2xs flex items-center gap-4">
+                  <Skeleton variant="rounded" width={48} height={48} animation="wave" sx={{ borderRadius: '16px', flexShrink: 0 }} />
+                  <div className="flex-1 space-y-1.5">
+                    <Skeleton variant="text" width="50%" height={14} animation="wave" />
+                    <Skeleton variant="rounded" width="75%" height={28} animation="wave" sx={{ borderRadius: '6px' }} />
+                    <Skeleton variant="text" width="60%" height={12} animation="wave" />
+                  </div>
+                </div>
+              ))}
+            </motion.div>
+          ) : (
+            <motion.div
+              key="bin-kpi-loaded"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.2 }}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pb-2"
+            >
+              {/* 1. Total Cost Valuation */}
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: 0 }}
+                whileHover={{ y: -2, transition: { duration: 0.15 } }}
+                className="bg-gradient-to-br from-emerald-500/10 via-emerald-50/60 to-white p-4.5 rounded-2xl border border-emerald-200/80 shadow-2xs flex items-center gap-4 transition-shadow hover:shadow-sm"
+              >
+                <div className="w-12 h-12 bg-emerald-600 text-white rounded-2xl flex items-center justify-center font-black text-lg shadow-md shadow-emerald-600/20 shrink-0">
+                  {symbol || 'USh'}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-900/70">Cost Valuation</p>
+                  <h3 className="text-xl sm:text-2xl font-black text-emerald-950 mt-0.5 tracking-tight truncate">
+                    <AnimatedNumber value={totalStockValuation} formatFn={format} duration={0.75} className="font-black" />
+                  </h3>
+                  <p className="text-[10px] text-emerald-700/80 font-medium">Physical stock × Purchase rate</p>
+                </div>
+              </motion.div>
 
-          {/* 2. Sales Valuation (Retail) */}
-          <div className="bg-gradient-to-br from-blue-500/10 via-blue-50/60 to-white p-4.5 rounded-2xl border border-blue-200/80 shadow-2xs flex items-center gap-4 transition-all hover:shadow-xs">
-            <div className="w-12 h-12 bg-blue-600 text-white rounded-2xl flex items-center justify-center shrink-0 shadow-md shadow-blue-600/20">
-              <TrendingUp className="w-6 h-6 text-white" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-900/70">Sales Valuation</p>
-              <h3 className="text-xl sm:text-2xl font-black text-blue-950 mt-0.5 tracking-tight truncate">
-                {format(totalSalesValuation)}
-              </h3>
-              <p className="text-[10px] text-blue-700/80 font-medium">Physical stock × Selling price</p>
-            </div>
-          </div>
+              {/* 2. Sales Valuation (Retail) */}
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: 0.05 }}
+                whileHover={{ y: -2, transition: { duration: 0.15 } }}
+                className="bg-gradient-to-br from-blue-500/10 via-blue-50/60 to-white p-4.5 rounded-2xl border border-blue-200/80 shadow-2xs flex items-center gap-4 transition-shadow hover:shadow-sm"
+              >
+                <div className="w-12 h-12 bg-blue-600 text-white rounded-2xl flex items-center justify-center shrink-0 shadow-md shadow-blue-600/20">
+                  <TrendingUp className="w-6 h-6 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-blue-900/70">Sales Valuation</p>
+                  <h3 className="text-xl sm:text-2xl font-black text-blue-950 mt-0.5 tracking-tight truncate">
+                    <AnimatedNumber value={totalSalesValuation} formatFn={format} duration={0.75} className="font-black" />
+                  </h3>
+                  <p className="text-[10px] text-blue-700/80 font-medium">Physical stock × Selling price</p>
+                </div>
+              </motion.div>
 
-          {/* 3. Net Invoiced Balance */}
-          <div className="bg-gradient-to-br from-purple-500/10 via-purple-50/60 to-white p-4.5 rounded-2xl border border-purple-200/80 shadow-2xs flex items-center gap-4 transition-all hover:shadow-xs">
-            <div className="w-12 h-12 bg-purple-600 text-white rounded-2xl flex items-center justify-center shrink-0 shadow-md shadow-purple-600/20">
-              <Scale className="w-6 h-6 text-white" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-purple-900/70">Net Invoiced Balance</p>
-              <h3 className="text-xl sm:text-2xl font-black text-purple-950 mt-0.5 tracking-tight truncate">
-                {format(totalNetInvoicedBalance)}
-              </h3>
-              <p className="text-[10px] text-purple-700/80 font-medium">Total Purchases − Total Sales</p>
-            </div>
-          </div>
+              {/* 3. Net Invoiced Balance */}
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: 0.1 }}
+                whileHover={{ y: -2, transition: { duration: 0.15 } }}
+                className="bg-gradient-to-br from-purple-500/10 via-purple-50/60 to-white p-4.5 rounded-2xl border border-purple-200/80 shadow-2xs flex items-center gap-4 transition-shadow hover:shadow-sm"
+              >
+                <div className="w-12 h-12 bg-purple-600 text-white rounded-2xl flex items-center justify-center shrink-0 shadow-md shadow-purple-600/20">
+                  <Scale className="w-6 h-6 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-purple-900/70">Net Invoiced Balance</p>
+                  <h3 className="text-xl sm:text-2xl font-black text-purple-950 mt-0.5 tracking-tight truncate">
+                    <AnimatedNumber value={totalNetInvoicedBalance} formatFn={format} duration={0.75} className="font-black" />
+                  </h3>
+                  <p className="text-[10px] text-purple-700/80 font-medium">Total Purchases − Total Sales</p>
+                </div>
+              </motion.div>
 
-          {/* 4. Total Actual Stock Quantity */}
-          <div className="bg-white p-4.5 rounded-2xl border border-gray-200/80 shadow-2xs flex items-center gap-4 transition-all hover:shadow-xs">
-            <div className="w-12 h-12 bg-slate-100 text-slate-700 border border-slate-200 rounded-2xl flex items-center justify-center shrink-0 shadow-2xs">
-              <Boxes className="w-6 h-6 text-slate-700" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Total Stock Quantity</p>
-              <h3 className="text-xl sm:text-2xl font-black text-gray-900 mt-0.5 tracking-tight truncate">
-                {totalActualQuantity.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
-              </h3>
-              <p className="text-[10px] text-gray-500 font-medium">{totalItemsWithStock} active in stock · {totalZeroStock} zero</p>
-            </div>
-          </div>
-        </div>
+              {/* 4. Total Actual Stock Quantity */}
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: 0.15 }}
+                whileHover={{ y: -2, transition: { duration: 0.15 } }}
+                className="bg-white p-4.5 rounded-2xl border border-gray-200/80 shadow-2xs flex items-center gap-4 transition-shadow hover:shadow-sm"
+              >
+                <div className="w-12 h-12 bg-slate-100 text-slate-700 border border-slate-200 rounded-2xl flex items-center justify-center shrink-0 shadow-2xs">
+                  <Boxes className="w-6 h-6 text-slate-700" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Total Stock Quantity</p>
+                  <h3 className="text-xl sm:text-2xl font-black text-gray-900 mt-0.5 tracking-tight truncate">
+                    <AnimatedNumber value={totalActualQuantity} decimals={3} duration={0.75} className="font-black" />
+                  </h3>
+                  <p className="text-[10px] text-gray-500 font-medium">{totalItemsWithStock} active in stock · {totalZeroStock} zero</p>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       }
     >
       {/* Bottom Summary Bar */}

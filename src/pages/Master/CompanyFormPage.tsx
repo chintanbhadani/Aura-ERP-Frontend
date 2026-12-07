@@ -19,8 +19,7 @@ import {
   Mail, 
   Phone, 
   MapPin, 
-  FileText, 
-  Loader2
+  FileText
 } from 'lucide-react';
 import { formatFullDateTime } from '../../helper/helper';
 
@@ -122,17 +121,6 @@ const CompanyFormPageBase: React.FC = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 animate-spin text-emerald-600" />
-          <span className="text-sm font-semibold text-gray-500">Loading company details...</span>
-        </div>
-      </div>
-    );
-  }
-
   const initialValues = {
     name: initialData?.name || '',
     code: initialData?.code || '',
@@ -158,6 +146,8 @@ const CompanyFormPageBase: React.FC = () => {
     >
       {({ values, dirty, isSubmitting, setFieldValue }) => (
         <ERPFormPageLayout
+          loading={loading}
+          hasSidebar
           recordCode={values.code || (isEditMode ? 'COMPANY' : undefined)}
           header={
             <ERPFormHeader

@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
-import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar } from '../../components/ERPForm';
 import { triggerActivityRefresh } from '../../components/FormCommentsAndActivity';
 import dataService from '../../axios/dataService';
@@ -985,17 +984,6 @@ const ProductFormPageBase: React.FC = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <DashboardLayout>
-        <div className="p-16 flex flex-col items-center justify-center space-y-4">
-          <div className="w-10 h-10 border-4 border-primary-600 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-gray-500 text-sm font-semibold">Loading Item Details...</p>
-        </div>
-      </DashboardLayout>
-    );
-  }
-
   // Get Initials for Logo Placeholder
   const getInitials = (nameStr: string) => {
     if (!nameStr) return 'IT';
@@ -1055,6 +1043,8 @@ const ProductFormPageBase: React.FC = () => {
     >
       {({ values, submitForm, isSubmitting, setFieldValue, dirty }) => (
         <ERPFormPageLayout
+          loading={loading}
+          hasSidebar
           recordCode={values.sku || initialData?.sku || initialData?.productCode || initialData?.itemCode || (isEditMode ? 'TAN000123' : undefined)}
           header={
             <ERPFormHeader

@@ -10,7 +10,6 @@ import {
   MenuItem, 
   InputAdornment 
 } from '@mui/material';
-import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar } from '../../components/ERPForm';
 import { triggerActivityRefresh } from '../../components/FormCommentsAndActivity';
 import WithAuth from '../../components/WithAuth';
@@ -473,17 +472,6 @@ const SupplierFormPageBase: React.FC = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <DashboardLayout>
-        <div className="flex items-center justify-center h-full text-gray-500 text-sm gap-2">
-          <Loader2 className="w-5 h-5 animate-spin text-primary-600" />
-          <span>Loading Supplier details...</span>
-        </div>
-      </DashboardLayout>
-    );
-  }
-
   return (
     <Formik
       innerRef={formikRef}
@@ -494,6 +482,8 @@ const SupplierFormPageBase: React.FC = () => {
     >
       {({ values, setFieldValue, isSubmitting, dirty }) => (
         <ERPFormPageLayout
+          loading={loading}
+          hasSidebar
           recordCode={initialValues?.supplierCode || (initialValues?.id !== undefined ? String(initialValues.id) : undefined) || (isEditMode ? 'SUP-0001' : undefined)}
           header={
             <ERPFormHeader

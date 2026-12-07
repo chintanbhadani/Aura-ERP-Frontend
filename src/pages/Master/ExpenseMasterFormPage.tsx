@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
-import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar, type SidebarAttachmentItem } from '../../components/ERPForm';
 import WithAuth from '../../components/WithAuth';
 import { ModuleName, Permission } from '../../helper/constants';
@@ -25,7 +24,6 @@ import {
   Button,
 } from '@mui/material';
 import {
-  Loader2,
   Receipt,
   Trash2,
   UserPlus,
@@ -182,17 +180,6 @@ const ExpenseMasterFormPageBase: React.FC = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <DashboardLayout>
-        <div className="flex items-center justify-center h-full text-gray-500 text-sm gap-2">
-          <Loader2 className="w-5 h-5 animate-spin text-primary-600" />
-          <span>Loading Expense Type details...</span>
-        </div>
-      </DashboardLayout>
-    );
-  }
-
   return (
     <Formik
       innerRef={formikRef}
@@ -203,6 +190,7 @@ const ExpenseMasterFormPageBase: React.FC = () => {
     >
       {({ values, handleChange, handleBlur, setFieldValue, dirty, isSubmitting }) => (
         <ERPFormPageLayout
+          loading={loading}
           recordCode={initialValues?.id ? `EXP-TYPE-${initialValues.id.slice(0, 8)}` : undefined}
           header={
             <ERPFormHeader

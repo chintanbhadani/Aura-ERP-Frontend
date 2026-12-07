@@ -281,6 +281,7 @@ const ExpenseFormPageBase: React.FC = () => {
       {({ values, errors, touched, setFieldValue, isSubmitting, dirty }) => (
         <Form>
           <ERPFormPageLayout
+            loading={loading}
             recordCode={isEditMode ? (initialValues.id || id) : 'New Expense'}
             header={
               <ERPFormHeader

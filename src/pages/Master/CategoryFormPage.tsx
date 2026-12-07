@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
-import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { ERPFormHeader, ERPFormPageLayout, ERPFormSidebar, type SidebarAttachmentItem } from '../../components/ERPForm';
 import { FormCommentsAndActivity, triggerActivityRefresh } from '../../components/FormCommentsAndActivity';
 import WithAuth from '../../components/WithAuth';
@@ -22,7 +21,6 @@ import {
   Printer, 
   Plus, 
   UserPlus, 
-  Loader2, 
   MoreHorizontal, 
   FolderTree
 } from 'lucide-react';
@@ -128,17 +126,6 @@ const CategoryFormPageBase: React.FC = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <DashboardLayout>
-        <div className="flex items-center justify-center h-full text-gray-500 text-sm gap-2">
-          <Loader2 className="w-5 h-5 animate-spin text-primary-600" />
-          <span>Loading Item Group details...</span>
-        </div>
-      </DashboardLayout>
-    );
-  }
-
   return (
     <Formik
       innerRef={formikRef}
@@ -149,6 +136,8 @@ const CategoryFormPageBase: React.FC = () => {
     >
       {({ values, handleChange, handleBlur, setFieldValue, dirty, isSubmitting }) => (
         <ERPFormPageLayout
+          loading={loading}
+          hasSidebar
           recordCode={initialValues?.id ? `GRP-${initialValues.id}` : (isEditMode ? 'GRP-001' : undefined)}
           header={
             <ERPFormHeader

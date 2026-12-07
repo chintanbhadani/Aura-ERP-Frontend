@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { CustomTable, type ColumnDef } from '../CustomTable';
 import { ERPPageHeader, type ERPPageHeaderProps } from './ERPPageHeader';
@@ -298,7 +299,12 @@ export function ERPListPageLayout<T extends Record<string, any> = any>({
           )}
 
           {/* MAIN CONTENT AREA */}
-          <div className="flex-1 flex flex-col min-w-0 bg-white p-4 space-y-4 overflow-y-auto">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="flex-1 flex flex-col min-w-0 bg-white p-4 space-y-4 overflow-y-auto"
+          >
             {topContent}
             <CustomTable<T>
               data={data}
@@ -331,7 +337,7 @@ export function ERPListPageLayout<T extends Record<string, any> = any>({
               }
             />
             {children}
-          </div>
+          </motion.div>
         </div>
 
         {/* ADVANCED FILTER BUILDER MODAL */}
