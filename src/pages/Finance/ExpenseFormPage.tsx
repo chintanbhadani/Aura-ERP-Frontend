@@ -20,7 +20,7 @@ import {
 } from '../../services/api';
 import { successToast, errorToast } from '../../helper/toast';
 import { useCurrency } from '../../helper/currency';
-import { TextFieldComponent, ReusableAutocomplete } from '../../components/input/index';
+import { TextFieldComponent, ReusableAutocomplete, SelectOutlinedField } from '../../components/input/index';
 import { 
   Receipt, 
   Trash2, 
@@ -384,41 +384,32 @@ const ExpenseFormPageBase: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Operating Company */}
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                    <Building2 className="w-3.5 h-3.5 text-emerald-600" />
-                    Operating Company
-                  </label>
-                  <select
+                  <SelectOutlinedField
                     name="companyId"
-                    value={values.companyId || ''}
-                    onChange={(e) => setFieldValue('companyId', e.target.value)}
-                    className="w-full text-xs px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:border-primary-500 font-medium bg-white"
-                  >
-                    <option value="">🏢 None / General</option>
-                    {companies.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.code ? `[${c.code}] ` : ''}{c.name} {c.isDefault ? '★ (Default)' : ''}
-                      </option>
-                    ))}
-                  </select>
+                    label="Operating Company"
+                    options={[
+                      { label: '🏢 None / General', value: '' },
+                      ...companies.map((c) => ({
+                        label: `${c.code ? `[${c.code}] ` : ''}${c.name}${c.isDefault ? ' ★ (Default)' : ''}`,
+                        value: c.id,
+                      })),
+                    ]}
+                    onChange={(newVal) => setFieldValue('companyId', newVal)}
+                  />
                 </div>
 
                 {/* Payment Method / Type */}
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                    <Wallet className="w-3.5 h-3.5 text-emerald-600" />
-                    Payment Type
-                  </label>
-                  <select
+                  <SelectOutlinedField
                     name="paymentType"
-                    value={values.paymentType || 'CASH'}
-                    onChange={(e) => setFieldValue('paymentType', e.target.value)}
-                    className="w-full text-xs px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:border-primary-500 font-medium bg-white"
-                  >
-                    <option value="CASH">Cash Settlement</option>
-                    <option value="BANK">Bank Transfer / Cheque</option>
-                    <option value="MOBILE_MONEY">Airtel / MTN Mobile Money</option>
-                  </select>
+                    label="Payment Type"
+                    options={[
+                      { label: 'Cash Settlement', value: 'CASH' },
+                      { label: 'Bank Transfer / Cheque', value: 'BANK' },
+                      { label: 'Airtel / MTN Mobile Money', value: 'MOBILE_MONEY' },
+                    ]}
+                    onChange={(newVal) => setFieldValue('paymentType', newVal)}
+                  />
                   <p className="mt-1 text-[10px] text-gray-500 leading-tight">
                     {values.paymentType === 'MOBILE_MONEY'
                       ? 'Deducted from Airtel / Mobile Money balance in Cash Book.'

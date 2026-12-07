@@ -321,6 +321,59 @@ export function DashboardLayout({ children, breadcrumb, headerSearch, searchValu
     ? `${user.firstName[0]}${user.lastName[0]}`.toUpperCase()
     : displayName.split(/[\s@._]+/).filter(Boolean).map((n: string) => n[0] || '').join('').substring(0, 2).toUpperCase() || 'A';
 
+  useEffect(() => {
+    const handleGlobalSave = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        const form = document.querySelector<HTMLFormElement>('main form');
+        if (!form) return;
+        e.preventDefault();
+        const submitBtn = document.querySelector<HTMLButtonElement>(
+          'main form button[type="submit"]:not([disabled])'
+        );
+        if (submitBtn) {
+          submitBtn.click();
+        } else {
+          form.requestSubmit();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleGlobalSave);
+    return () => window.removeEventListener('keydown', handleGlobalSave);
+  }, []);
+
+  useEffect(() => {
+    const focusFirstField = () => {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && active.closest('main form, main [data-form-root]')) return true;
+      const selector = [
+        'main form [role="combobox"]:not([aria-disabled="true"])',
+        'main form select:not([disabled]):not([tabindex="-1"])',
+        'main form input:not([type="hidden"]):not([disabled]):not([readonly]):not([tabindex="-1"])',
+        'main form textarea:not([disabled]):not([readonly]):not([tabindex="-1"])',
+        'main [role="combobox"]:not([aria-disabled="true"])',
+        'main select:not([disabled]):not([tabindex="-1"])',
+      ].join(', ');
+      const firstField = document.querySelector<HTMLElement>(selector);
+      if (firstField) {
+        firstField.focus();
+        return true;
+      }
+      return false;
+    };
+
+    const t1 = setTimeout(() => {
+      if (!focusFirstField()) {
+        const t2 = setTimeout(() => {
+          if (!focusFirstField()) {
+            setTimeout(focusFirstField, 400);
+          }
+        }, 250);
+        return () => clearTimeout(t2);
+      }
+    }, 120);
+    return () => clearTimeout(t1);
+  }, [location.pathname]);
+
   return (
     <div className="flex h-screen overflow-hidden bg-background">
       <Sidebar isMobileOpen={isMobileMenuOpen} onMobileClose={() => setIsMobileMenuOpen(false)} />

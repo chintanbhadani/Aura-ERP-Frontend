@@ -281,6 +281,8 @@ export const ReusableAutocomplete = <T extends { id?: string | number }>({
         selectOnFocus
         clearOnBlur
         handleHomeEndKeys
+        openOnFocus
+        autoHighlight
         freeSolo={creatable}
         forcePopupIcon={forcePopupIcon !== undefined ? forcePopupIcon : (creatable ? true : 'auto')}
         filterOptions={customFilterOptions}

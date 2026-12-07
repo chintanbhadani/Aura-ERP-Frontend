@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   X, 
   Layers, 
@@ -53,6 +53,29 @@ export const SelectPOBatchesModal: React.FC<SelectPOBatchesModalProps> = ({
   const [batchData, setBatchData] = useState<ProductBatchData | null>(null);
   const [allocations, setAllocations] = useState<Record<string, number>>({});
   const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
+
+  const firstQtyInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen || loading || !batchData?.batches?.length) return;
+    const timer = setTimeout(() => {
+      firstQtyInputRef.current?.focus();
+      firstQtyInputRef.current?.select();
+    }, 40);
+    return () => clearTimeout(timer);
+  }, [isOpen, loading, batchData?.batches?.length]);
 
   useEffect(() => {
     if (isOpen && productId) {
@@ -357,6 +380,12 @@ export const SelectPOBatchesModal: React.FC<SelectPOBatchesModalProps> = ({
                           ) : (
                             <div className="flex items-center gap-1.5">
                               <input
+                                ref={(el) => {
+                                  const firstAvail = batches.find((b) => !b.isFutureBatch);
+                                  if (firstAvail && batch.purchaseItemId === firstAvail.purchaseItemId) {
+                                    firstQtyInputRef.current = el;
+                                  }
+                                }}
                                 type="number"
                                 min="0"
                                 step={isDecimalAllowed ? 'any' : 1}

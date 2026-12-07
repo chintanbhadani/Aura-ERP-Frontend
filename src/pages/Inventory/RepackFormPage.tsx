@@ -445,7 +445,7 @@ function RepackFormPageBase() {
               : 0;
 
             return (
-              <Form className="space-y-6">
+              <Form noValidate className="space-y-6">
                 
                 {/* Top Header & Breadcrumb */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -702,7 +702,7 @@ function RepackFormPageBase() {
                             <li
                               key={key || option.id}
                               {...optionProps}
-                              className="flex items-center justify-between gap-3 px-3 py-2 text-sm border-b border-gray-100 last:border-b-0 hover:bg-emerald-50/50 cursor-pointer"
+                              className={`${optionProps.className || ''} flex items-center justify-between gap-3 px-3 py-2 text-sm border-b border-gray-100 last:border-b-0 hover:bg-emerald-50/50 [&.Mui-focused]:bg-blue-100/80 aria-selected:bg-emerald-50 cursor-pointer`}
                             >
                               <div className="flex flex-col min-w-0">
                                 <span className="font-medium text-slate-800 truncate">{option.name}</span>
@@ -837,9 +837,8 @@ function RepackFormPageBase() {
                           value={values.sourceQuantity}
                           onChange={(e) => setFieldValue('sourceQuantity', e.target.value === '' ? '' : Number(e.target.value))}
                           disabled={isReadOnly}
-                          required
                           className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-xs font-bold text-gray-900 focus:outline-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
-                            isStockInsufficient 
+                            isStockInsufficient || (touched.sourceQuantity && errors.sourceQuantity)
                               ? 'border-red-500 bg-red-50/50 text-red-600 focus:border-red-600' 
                               : 'border-gray-300 focus:border-amber-500'
                           }`}
@@ -848,6 +847,12 @@ function RepackFormPageBase() {
                           {values.sourceUom}
                         </span>
                       </div>
+                      {touched.sourceQuantity && errors.sourceQuantity && (
+                        <p className="text-[11px] font-bold text-red-600 flex items-center gap-1">
+                          <AlertCircle className="w-3.5 h-3.5" />
+                          {errors.sourceQuantity as string}
+                        </p>
+                      )}
                       {isStockInsufficient && (
                         <p className="text-[11px] font-bold text-red-600 flex items-center gap-1">
                           <AlertCircle className="w-3.5 h-3.5" />
@@ -895,7 +900,7 @@ function RepackFormPageBase() {
                               <li
                                 key={key || '__new__'}
                                 {...optionProps}
-                                className="flex items-center gap-2 px-3 py-2.5 text-xs text-emerald-700 font-bold bg-emerald-50 hover:bg-emerald-100 cursor-pointer border-t border-emerald-200"
+                                className={`${optionProps.className || ''} flex items-center gap-2 px-3 py-2.5 text-xs text-emerald-700 font-bold bg-emerald-50 hover:bg-emerald-100 [&.Mui-focused]:bg-emerald-200/80 cursor-pointer border-t border-emerald-200`}
                               >
                                 <Plus className="w-4 h-4 text-emerald-600 shrink-0" />
                                 <span>+ Add "{option.inputValue || option.name}" as new item</span>
@@ -907,7 +912,7 @@ function RepackFormPageBase() {
                             <li
                               key={key || option.id}
                               {...optionProps}
-                              className="flex items-center justify-between gap-3 px-3 py-2 text-sm border-b border-gray-100 last:border-b-0 hover:bg-emerald-50/50 cursor-pointer"
+                              className={`${optionProps.className || ''} flex items-center justify-between gap-3 px-3 py-2 text-sm border-b border-gray-100 last:border-b-0 hover:bg-emerald-50/50 [&.Mui-focused]:bg-blue-100/80 aria-selected:bg-emerald-50 cursor-pointer`}
                             >
                               <div className="flex flex-col min-w-0">
                                 <span className="font-medium text-slate-800 truncate">{option.name}</span>
@@ -960,13 +965,22 @@ function RepackFormPageBase() {
                           value={values.targetQuantity}
                           onChange={(e) => setFieldValue('targetQuantity', e.target.value === '' ? '' : Number(e.target.value))}
                           disabled={isReadOnly}
-                          required
-                          className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-xs font-bold text-gray-900 focus:outline-none focus:border-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed"
+                          className={`w-full px-3.5 py-2.5 bg-white border rounded-xl text-xs font-bold text-gray-900 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed ${
+                            touched.targetQuantity && errors.targetQuantity
+                              ? 'border-red-500 bg-red-50/50 text-red-600 focus:border-red-600'
+                              : 'border-gray-300 focus:border-emerald-500'
+                          }`}
                         />
                         <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">
                           {values.targetUom}
                         </span>
                       </div>
+                      {touched.targetQuantity && errors.targetQuantity && (
+                        <p className="text-[11px] font-bold text-red-600 flex items-center gap-1">
+                          <AlertCircle className="w-3.5 h-3.5" />
+                          {errors.targetQuantity as string}
+                        </p>
+                      )}
                       <p className="text-[11px] text-gray-500">
                         Example: 5 KG bulk screw repacked into 100g bags = <strong>50 packs</strong>.
                       </p>
@@ -978,18 +992,12 @@ function RepackFormPageBase() {
                         <DollarSign className="w-3.5 h-3.5 text-gray-400" />
                         <span>Packaging & Labor Cost (Optional)</span>
                       </label>
-                      <div className="relative">
-                        <input
-                          type="number"
-                          step="any"
-                          min="0"
-                          placeholder="e.g. 2500"
-                          value={values.packagingCost}
-                          onChange={(e) => setFieldValue('packagingCost', e.target.value === '' ? '' : Number(e.target.value))}
-                          disabled={isReadOnly}
-                          className="w-full px-3.5 py-2.5 bg-white border border-gray-300 rounded-xl text-xs font-bold text-gray-900 focus:outline-none focus:border-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed"
-                        />
-                      </div>
+                      <TextFieldComponent
+                        name="packagingCost"
+                        type="number"
+                        placeholder="e.g. 2500"
+                        disabled={isReadOnly}
+                      />
                       <p className="text-[11px] text-gray-400">
                         Includes cost of pouches, stickers, sealing, and labor. Added directly to pack unit cost.
                       </p>

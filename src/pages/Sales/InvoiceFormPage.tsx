@@ -202,6 +202,18 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
 
   // PO Batch Selection State
   const [isPOModalOpen, setIsPOModalOpen] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(
+        '[data-invoice-type-field] [role="combobox"], [data-invoice-type-field] input, [data-invoice-type-field] select, [data-invoice-type-field] [tabindex]'
+      );
+      if (el && !el.hasAttribute('disabled') && el.getAttribute('aria-disabled') !== 'true') {
+        el.focus();
+      }
+    }, 80);
+    return () => clearTimeout(timer);
+  }, []);
   const [activePOItemIndex, setActivePOItemIndex] = useState<number | null>(null);
   const [selectedPOProduct, setSelectedPOProduct] = useState<{
     id: string;
@@ -1264,26 +1276,28 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                           </h4>
                           
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-                            <SelectOutlinedField
-                              name="type"
-                              label="Invoice Type *"
-                              disabled={isReadOnly}
-                              options={[
-                                { label: 'Sales Invoice', value: 'SALES' },
-                                { label: 'Purchase Invoice', value: 'PURCHASE' }
-                              ]}
-                              onChange={(newVal) => {
-                                setFieldValue('type', newVal);
-                                values.items.forEach((item: any, idx: number) => {
-                                  if (item.productId) {
-                                    const it = itemMasterOptions.find(o => o.id === item.productId);
-                                    if (it) {
-                                      setFieldValue(`items.${idx}.unitPrice`, newVal === 'SALES' ? it.selling_price : it.cost_price);
+                            <div data-invoice-type-field>
+                              <SelectOutlinedField
+                                name="type"
+                                label="Invoice Type *"
+                                disabled={isReadOnly}
+                                options={[
+                                  { label: 'Sales Invoice', value: 'SALES' },
+                                  { label: 'Purchase Invoice', value: 'PURCHASE' }
+                                ]}
+                                onChange={(newVal) => {
+                                  setFieldValue('type', newVal);
+                                  values.items.forEach((item: any, idx: number) => {
+                                    if (item.productId) {
+                                      const it = itemMasterOptions.find(o => o.id === item.productId);
+                                      if (it) {
+                                        setFieldValue(`items.${idx}.unitPrice`, newVal === 'SALES' ? it.selling_price : it.cost_price);
+                                      }
                                     }
-                                  }
-                                });
-                              }}
-                            />
+                                  });
+                                }}
+                              />
+                            </div>
 
                             <TextFieldComponent
                               name="date"
@@ -1504,7 +1518,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                               {index + 1}
                                             </td>
 
-                                            <td className="py-2.5 px-4 min-w-[260px] border-r border-gray-200">
+                                            <td data-line-item-row={index} className="py-2.5 px-4 min-w-[260px] border-r border-gray-200">
                                               <ReusableAutocomplete
                                                 keyName={`items.${index}.productId`}
                                                 placeholder={values.type === 'SALES' ? 'Select stock available item...' : 'Select or add item...'}
@@ -1527,7 +1541,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                                     <li
                                                       key={key || option.id}
                                                       {...optionProps}
-                                                      className="flex items-center justify-between gap-3 px-3 py-2 text-sm border-b border-gray-100 last:border-b-0 hover:bg-blue-50/50 cursor-pointer"
+                                                      className={`${optionProps.className || ''} flex items-center justify-between gap-3 px-3 py-2 text-sm border-b border-gray-100 last:border-b-0 hover:bg-blue-50/50 [&.Mui-focused]:bg-blue-100/80 aria-selected:bg-emerald-50 cursor-pointer`}
                                                     >
                                                       <div className="flex flex-col min-w-0">
                                                         <span className="font-medium text-slate-800 truncate">{option.name}</span>
@@ -1711,6 +1725,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                               <input
                                                 type="text"
                                                 readOnly
+                                                tabIndex={-1}
                                                 value={(itemMasterOptions.find((o) => o.id === item.productId)?.uom) || item.uom || 'Pcs'}
                                                 className="w-full bg-gray-50 border border-gray-200 rounded-lg px-2 py-1.5 text-xs text-gray-600 font-medium cursor-not-allowed text-center outline-none"
                                               />
@@ -1842,7 +1857,14 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                     {!isReadOnly && (
                                       <button
                                         type="button"
-                                        onClick={() => push({ productId: '', quantity: 1, unitPrice: 0, costPrice: 0, purchaseInvoiceNo: '', purchaseItemId: '', uom: 'Pcs' })}
+                                        onClick={() => {
+                                          const nextIdx = values.items.length;
+                                          push({ productId: '', quantity: 1, unitPrice: 0, costPrice: 0, purchaseInvoiceNo: '', purchaseItemId: '', uom: 'Pcs' });
+                                          setTimeout(() => {
+                                            const input = document.querySelector<HTMLInputElement>(`[data-line-item-row="${nextIdx}"] input`);
+                                            input?.focus();
+                                          }, 40);
+                                        }}
                                         className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-colors cursor-pointer border border-emerald-200 shadow-2xs"
                                       >
                                         <Plus className="w-3.5 h-3.5 text-emerald-700" />
@@ -2253,9 +2275,17 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
             <SelectPOBatchesModal
               isOpen={isPOModalOpen}
               onClose={() => {
+                const targetIdx = activePOItemIndex;
                 setIsPOModalOpen(false);
                 setActivePOItemIndex(null);
                 setSelectedPOProduct(null);
+                if (targetIdx !== null) {
+                  setTimeout(() => {
+                    const qtyInput = document.querySelector<HTMLInputElement>(`input[name="items.${targetIdx}.quantity"]`);
+                    qtyInput?.focus();
+                    qtyInput?.select();
+                  }, 40);
+                }
               }}
               productId={selectedPOProduct?.id || ''}
               productName={selectedPOProduct?.name || ''}
@@ -2264,7 +2294,17 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
               allowDecimal={selectedPOProduct?.allowDecimal}
               initialTargetQty={selectedPOProduct?.quantity || 1}
               initialAllocations={selectedPOProduct?.initialAllocations}
-              onConfirmAllocation={handleConfirmPOAllocation}
+              onConfirmAllocation={(...args) => {
+                const targetIdx = activePOItemIndex;
+                handleConfirmPOAllocation(...args);
+                if (targetIdx !== null) {
+                  setTimeout(() => {
+                    const qtyInput = document.querySelector<HTMLInputElement>(`input[name="items.${targetIdx}.quantity"]`);
+                    qtyInput?.focus();
+                    qtyInput?.select();
+                  }, 40);
+                }
+              }}
             />
 
             {/* Bulk Upload Items Modal */}
