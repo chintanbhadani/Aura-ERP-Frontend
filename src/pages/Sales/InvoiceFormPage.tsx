@@ -12,6 +12,8 @@ import {
   fetchCategories, 
   fetchUnits,
   fetchCompanies,
+  fetchPaymentAccounts,
+  type PaymentAccount,
   createInvoice, 
   updateInvoice,
   fetchInvoiceById,
@@ -202,6 +204,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
 
   // PO Batch Selection State
   const [isPOModalOpen, setIsPOModalOpen] = useState(false);
+  const [paymentAccounts, setPaymentAccounts] = useState<PaymentAccount[]>([]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -274,6 +277,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
         fetchCategories().catch(() => []),
         fetchUnits().catch(() => []),
         fetchCompanies().catch(() => []),
+        fetchPaymentAccounts({ activeOnly: true }).then(setPaymentAccounts).catch(() => []),
       ]);
       setSkus(skuList || []);
       setCustomers(custs || []);
@@ -568,6 +572,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
         clientId: existingInvoice.customerId || existingInvoice.customer?.id || existingInvoice.clientId || existingInvoice.client?.id || '',
         supplierId: existingInvoice.supplierId || existingInvoice.supplier?.id || '',
         paymentType: existingInvoice.paymentType || 'CASH',
+        paymentAccountId: existingInvoice.paymentAccountId || '',
         cashAmount: existingInvoice.cashAmount !== undefined && existingInvoice.cashAmount !== null ? Number(existingInvoice.cashAmount) : '',
         bankAmount: existingInvoice.bankAmount !== undefined && existingInvoice.bankAmount !== null ? Number(existingInvoice.bankAmount) : '',
         mobileMoneyAmount: existingInvoice.mobileMoneyAmount !== undefined && existingInvoice.mobileMoneyAmount !== null ? Number(existingInvoice.mobileMoneyAmount) : '',
@@ -619,6 +624,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
       clientId: '',
       supplierId: '',
       paymentType: 'CASH',
+      paymentAccountId: '',
       cashAmount: '',
       bankAmount: '',
       mobileMoneyAmount: '',
@@ -913,6 +919,7 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
         date: values.date,
         dueDate: values.dueDate || undefined,
         paymentType: values.paymentType,
+        paymentAccountId: values.paymentAccountId || null,
         notes: values.notes,
         paymentTerms: values.paymentTerms,
         shippingCharge: values.shippingCharge !== '' && values.shippingCharge !== undefined ? Number(values.shippingCharge) : 0,
@@ -1391,7 +1398,28 @@ const InvoiceFormPageBase: React.FC<InvoiceFormPageProps> = ({ defaultType }) =>
                                 { label: 'Bank Transfer / Cheque', value: 'BANK' },
                                 { label: 'Airtel Money / Mobile Money', value: 'MOBILE_MONEY' },
                               ]}
+                              onChange={(newVal) => {
+                                setFieldValue('paymentType', newVal);
+                                if (newVal === 'BANK' || newVal === 'MOBILE_MONEY') {
+                                  const def = paymentAccounts.find((a) => a.type === newVal && a.isDefault) || paymentAccounts.find((a) => a.type === newVal);
+                                  setFieldValue('paymentAccountId', def ? def.id : '');
+                                } else {
+                                  setFieldValue('paymentAccountId', '');
+                                }
+                              }}
                             />
+
+                            {(values.paymentType === 'BANK' || values.paymentType === 'MOBILE_MONEY') && (
+                              <ReusableAutocomplete
+                                keyName="paymentAccountId"
+                                label={values.paymentType === 'MOBILE_MONEY' ? 'Mobile Money Account' : 'Bank Account'}
+                                placeholder={values.paymentType === 'MOBILE_MONEY' ? 'Select mobile money number...' : 'Select bank account...'}
+                                disabled={isReadOnly}
+                                options={paymentAccounts.filter((a) => a.type === values.paymentType)}
+                                getOptionLabel={(opt: any) => `${opt.accountName} (${opt.accountNumber})`}
+                                compareKey="id"
+                              />
+                            )}
 
                             <TextFieldComponent
                               name="dueDate"

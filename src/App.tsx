@@ -38,6 +38,8 @@ import { MachineList } from './pages/Master/MachineList';
 import { ProductMasterList } from './pages/Master/ProductMasterList';
 import { ExpenseMasterList } from './pages/Master/ExpenseMasterList';
 import { ExpenseMasterFormPage } from './pages/Master/ExpenseMasterFormPage';
+import { PaymentAccountListPage } from './pages/Master/PaymentAccountListPage';
+import { PaymentAccountFormPage } from './pages/Master/PaymentAccountFormPage';
 import { UserManagementList } from './pages/Master/UserManagementList';
 import { UserFormPage } from './pages/Master/UserFormPage';
 import { RoleManagementList } from './pages/UserManagement/RoleManagementList';
@@ -184,6 +186,9 @@ function App() {
         <Route path="/master/expense-types" element={<ExpenseMasterList />} />
         <Route path="/master/expense-types/new" element={<ExpenseMasterFormPage />} />
         <Route path="/master/expense-types/:id" element={<ExpenseMasterFormPage />} />
+        <Route path="/master/payment-accounts" element={<PaymentAccountListPage />} />
+        <Route path="/master/payment-accounts/new" element={<PaymentAccountFormPage />} />
+        <Route path="/master/payment-accounts/:id" element={<PaymentAccountFormPage />} />
         
         {/* User & Role Management Routes */}
         <Route path="/users" element={<UserManagementList />} />

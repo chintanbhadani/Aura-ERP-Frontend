@@ -1848,3 +1848,55 @@ export const fetchStockCountSessionById = async (id: string): Promise<StockCount
 
 
 
+
+
+export interface PaymentAccount {
+  id: string;
+  type: 'BANK' | 'MOBILE_MONEY';
+  accountName: string;
+  accountNumber: string;
+  provider?: string | null;
+  openingBalance: number;
+  isDefault: boolean;
+  disabled: boolean;
+  companyId?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PaymentAccountBalance extends PaymentAccount {
+  netMovement: number;
+  currentBalance: number;
+}
+
+export const fetchPaymentAccounts = async (params?: { type?: 'BANK' | 'MOBILE_MONEY'; activeOnly?: boolean; companyId?: string }): Promise<PaymentAccount[]> => {
+  const res = await dataService.get('/payment-accounts', { params });
+  return res.data;
+};
+
+export const fetchPaymentAccountById = async (id: string): Promise<PaymentAccount> => {
+  const res = await dataService.get(`/payment-accounts/${id}`);
+  return res.data;
+};
+
+export const fetchPaymentAccountBalances = async (): Promise<{
+  accounts: PaymentAccountBalance[];
+  legacy: { BANK: number; MOBILE_MONEY: number };
+}> => {
+  const res = await dataService.get('/payment-accounts/balances');
+  return res.data;
+};
+
+export const createPaymentAccount = async (data: Partial<PaymentAccount>): Promise<PaymentAccount> => {
+  const res = await dataService.post('/payment-accounts', data);
+  return res.data;
+};
+
+export const updatePaymentAccount = async (id: string, data: Partial<PaymentAccount>): Promise<PaymentAccount> => {
+  const res = await dataService.put(`/payment-accounts/${id}`, data);
+  return res.data;
+};
+
+export const deletePaymentAccount = async (id: string): Promise<void> => {
+  await dataService.delete(`/payment-accounts/${id}`);
+};

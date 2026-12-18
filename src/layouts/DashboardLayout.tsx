@@ -342,6 +342,11 @@ export function DashboardLayout({ children, breadcrumb, headerSearch, searchValu
   }, []);
 
   useEffect(() => {
+    const mainEl = document.querySelector<HTMLElement>('main');
+    if (mainEl) {
+      mainEl.scrollTop = 0;
+    }
+
     const focusFirstField = () => {
       const active = document.activeElement as HTMLElement | null;
       if (active && active.closest('main form, main [data-form-root]')) return true;
@@ -350,8 +355,6 @@ export function DashboardLayout({ children, breadcrumb, headerSearch, searchValu
         'main form select:not([disabled]):not([tabindex="-1"])',
         'main form input:not([type="hidden"]):not([disabled]):not([readonly]):not([tabindex="-1"])',
         'main form textarea:not([disabled]):not([readonly]):not([tabindex="-1"])',
-        'main [role="combobox"]:not([aria-disabled="true"])',
-        'main select:not([disabled]):not([tabindex="-1"])',
       ].join(', ');
       const firstField = document.querySelector<HTMLElement>(selector);
       if (firstField) {

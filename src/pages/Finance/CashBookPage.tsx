@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Layers } from 'lucide-react';
+import { 
+  useNavigate } from 'react-router-dom';
+import { 
+  motion, AnimatePresence } from 'framer-motion';
 import Skeleton from '@mui/material/Skeleton';
+import { 
+  Dialog, DialogTitle, DialogContent, DialogActions, Button } from '@mui/material';
 import { 
   Landmark, 
   Wallet, 
@@ -39,6 +44,7 @@ import {
   Ban
 } from 'lucide-react';
 import { 
+  
   fetchCashBookReport, 
   fetchCashBookConfig, 
   updateCashBookConfig, 
@@ -53,16 +59,25 @@ import {
   type CashBookConfig,
   type Company,
   type Customer,
-  type Supplier
+  type Supplier,
+  fetchPaymentAccountBalances,
+  type PaymentAccountBalance,
 } from '../../services/api';
-import { successToast, errorToast } from '../../helper/toast';
+import { 
+  successToast, errorToast } from '../../helper/toast';
 import WithAuth from '../../components/WithAuth';
-import { ModuleName, Permission } from '../../helper/constants';
-import { DashboardLayout } from '../../layouts/DashboardLayout';
-import { StatSparkCard } from '../../components/motion/StatSparkCard';
-import { PillTabs, type TabOption } from '../../components/motion/PillTabs';
-import { useCurrency } from '../../helper/currency';
-import { StandaloneAutocomplete } from '../../components/input/index';
+import { 
+  ModuleName, Permission } from '../../helper/constants';
+import { 
+  DashboardLayout } from '../../layouts/DashboardLayout';
+import { 
+  StatSparkCard } from '../../components/motion/StatSparkCard';
+import { 
+  PillTabs, type TabOption } from '../../components/motion/PillTabs';
+import { 
+  useCurrency } from '../../helper/currency';
+import { 
+  StandaloneAutocomplete } from '../../components/input/index';
 
 const DATE_PRESET_TABS: TabOption[] = [
   { id: 'all', label: 'All History' },
@@ -612,6 +627,23 @@ const CashBookPageBase: React.FC = () => {
 
   const summary = data.summary;
 
+  const [accountModalType, setAccountModalType] = useState<'BANK' | 'MOBILE_MONEY' | null>(null);
+  const [accountBalances, setAccountBalances] = useState<{ accounts: PaymentAccountBalance[]; legacy: { BANK: number; MOBILE_MONEY: number } } | null>(null);
+  const [loadingAccounts, setLoadingAccounts] = useState(false);
+
+  const openAccountBreakdown = async (type: 'BANK' | 'MOBILE_MONEY') => {
+    setAccountModalType(type);
+    setLoadingAccounts(true);
+    try {
+      const data = await fetchPaymentAccountBalances();
+      setAccountBalances(data);
+    } catch {
+      setAccountBalances(null);
+    } finally {
+      setLoadingAccounts(false);
+    }
+  };
+
   return (
     <DashboardLayout>
       <div className="p-4 sm:p-6 lg:p-8 font-sans space-y-6">
@@ -681,40 +713,54 @@ const CashBookPageBase: React.FC = () => {
           value={summary?.currentStoreCash || 0}
           prefix={symbol ? `${symbol} ` : 'USh '}
           decimals={0}
-          badge={{ 
-            text: (summary?.currentStoreCash || 0) >= 0 ? 'Surplus' : 'Deficit', 
-            trend: (summary?.currentStoreCash || 0) >= 0 ? 'up' : 'alert' 
-          }}
           subtitle="Physical counter cash vault"
           sparklineData={sparklines.storeCash}
           icon={Wallet}
         />
 
         {/* 2. Bank Balance */}
-        <StatSparkCard
-          loading={loading}
-          title="Bank Balance"
-          value={summary?.currentBankBalance || 0}
-          prefix={symbol ? `${symbol} ` : 'USh '}
-          decimals={0}
-          badge={{ text: 'Liquid Funds', trend: 'neutral' }}
-          subtitle="Bank transfers & cheques"
-          sparklineData={sparklines.bank}
-          icon={Building2}
-        />
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => openAccountBreakdown('BANK')}
+            title="All Accounts"
+            className="absolute top-3 right-3 z-10 p-1.5 rounded-lg text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+          >
+            <Layers className="w-4 h-4" />
+          </button>
+          <StatSparkCard
+            loading={loading}
+            title="Bank Balance"
+            value={summary?.currentBankBalance || 0}
+            prefix={symbol ? `${symbol} ` : 'USh '}
+            decimals={0}
+            subtitle="Bank transfers & cheques"
+            sparklineData={sparklines.bank}
+            icon={Building2}
+          />
+        </div>
 
         {/* 3. Airtel / Mobile Money */}
-        <StatSparkCard
-          loading={loading}
-          title="Airtel / Mobile Money"
-          value={summary?.currentAirtelBalance || 0}
-          prefix={symbol ? `${symbol} ` : 'USh '}
-          decimals={0}
-          badge={{ text: 'Digital Wallet', trend: 'neutral' }}
-          subtitle="Digital mobile float"
-          sparklineData={sparklines.airtel}
-          icon={Smartphone}
-        />
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => openAccountBreakdown('MOBILE_MONEY')}
+            title="All Accounts"
+            className="absolute top-3 right-3 z-10 p-1.5 rounded-lg text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+          >
+            <Layers className="w-4 h-4" />
+          </button>
+          <StatSparkCard
+            loading={loading}
+            title="Airtel / Mobile Money"
+            value={summary?.currentAirtelBalance || 0}
+            prefix={symbol ? `${symbol} ` : 'USh '}
+            decimals={0}
+            subtitle="Digital mobile float"
+            sparklineData={sparklines.airtel}
+            icon={Smartphone}
+          />
+        </div>
 
         {/* 4. Customer Credit Outstanding */}
         <StatSparkCard
@@ -723,7 +769,6 @@ const CashBookPageBase: React.FC = () => {
           value={summary?.totalCreditReceivable || 0}
           prefix={symbol ? `${symbol} ` : 'USh '}
           decimals={0}
-          badge={{ text: 'Receivables', trend: 'alert' }}
           subtitle="Uncollected sales invoices"
           sparklineData={sparklines.receivable}
           icon={CreditCard}
@@ -736,7 +781,6 @@ const CashBookPageBase: React.FC = () => {
           value={summary?.totalCreditPayable || 0}
           prefix={symbol ? `${symbol} ` : 'USh '}
           decimals={0}
-          badge={{ text: 'Payables', trend: 'down' }}
           subtitle="Outstanding PO balances"
           sparklineData={sparklines.payable}
           icon={DollarSign}
@@ -754,7 +798,6 @@ const CashBookPageBase: React.FC = () => {
             value={summary?.stockValuation || 0}
             prefix={symbol ? `${symbol} ` : 'USh '}
             decimals={0}
-            badge={{ text: 'Stock Asset', trend: 'up' }}
             subtitle={`${Number(summary?.totalStockQuantity || 0).toLocaleString('en-US', { maximumFractionDigits: 1 })} units on hand`}
             sparklineData={sparklines.storeCash}
             icon={Boxes}
@@ -2243,6 +2286,73 @@ const CashBookPageBase: React.FC = () => {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Per-Account Balance Breakdown Modal */}
+      <Dialog
+        open={Boolean(accountModalType)}
+        onClose={() => setAccountModalType(null)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle className="text-base font-bold flex items-center justify-between">
+          <span>
+            {accountModalType === 'MOBILE_MONEY' ? 'Mobile Money Account Balances' : 'Bank Account Balances'}
+          </span>
+        </DialogTitle>
+        <DialogContent dividers>
+          {loadingAccounts ? (
+            <div className="py-8 text-center text-xs text-gray-400">Loading account balances...</div>
+          ) : (
+            <div className="space-y-2.5">
+              {(accountBalances?.accounts || [])
+                .filter((a) => a.type === accountModalType)
+                .map((acc) => (
+                  <div
+                    key={acc.id}
+                    className="flex items-center justify-between p-3 rounded-xl border border-gray-200 bg-gray-50/60"
+                  >
+                    <div>
+                      <div className="text-sm font-bold text-gray-900">{acc.accountName}</div>
+                      <div className="text-xs font-mono text-gray-500">
+                        {acc.accountNumber}{acc.provider ? ` • ${acc.provider}` : ''}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-sm font-bold font-mono text-emerald-700">
+                        {symbol || 'USh'} {Number(acc.currentBalance || 0).toLocaleString()}
+                      </div>
+                      <div className="text-[11px] text-gray-400">
+                        Opening: {symbol || 'USh'} {Number(acc.openingBalance || 0).toLocaleString()}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+              {accountModalType && Number(accountBalances?.legacy?.[accountModalType] || 0) !== 0 && (
+                <div className="flex items-center justify-between p-3 rounded-xl border border-amber-200 bg-amber-50/50">
+                  <div>
+                    <div className="text-sm font-bold text-amber-900">Legacy / Unassigned</div>
+                    <div className="text-xs text-amber-700">Entries recorded before account selection</div>
+                  </div>
+                  <div className="text-sm font-bold font-mono text-amber-900">
+                    {symbol || 'USh'} {Number(accountBalances?.legacy?.[accountModalType] || 0).toLocaleString()}
+                  </div>
+                </div>
+              )}
+
+              {(accountBalances?.accounts || []).filter((a) => a.type === accountModalType).length === 0 &&
+                Number(accountBalances?.legacy?.[accountModalType || 'BANK'] || 0) === 0 && (
+                  <div className="py-6 text-center text-xs text-gray-500">
+                    No accounts configured yet. Add one under Master Data → Bank &amp; Mobile Money.
+                  </div>
+                )}
+            </div>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setAccountModalType(null)}>Close</Button>
+        </DialogActions>
+      </Dialog>
       </div>
     </DashboardLayout>
   );

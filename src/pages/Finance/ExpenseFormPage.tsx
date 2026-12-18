@@ -13,6 +13,8 @@ import {
   fetchExpenseDescriptions,
   createExpenseDescription,
   fetchCompanies,
+  fetchPaymentAccounts,
+  type PaymentAccount,
   uploadFile,
   type Expense,
   type ExpenseDescriptionOption,
@@ -60,6 +62,11 @@ const ExpenseFormPageBase: React.FC = () => {
   const [loading, setLoading] = useState(isEditMode);
   const [descriptions, setDescriptions] = useState<ExpenseDescriptionOption[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [paymentAccounts, setPaymentAccounts] = useState<PaymentAccount[]>([]);
+
+  useEffect(() => {
+    fetchPaymentAccounts({ activeOnly: true }).then(setPaymentAccounts).catch(() => {});
+  }, []);
   const [tags, setTags] = useState<string[]>(['EXPENSE', 'FINANCE']);
   const [attachments, setAttachments] = useState<SidebarAttachmentItem[]>([]);
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
@@ -408,7 +415,15 @@ const ExpenseFormPageBase: React.FC = () => {
                       { label: 'Bank Transfer / Cheque', value: 'BANK' },
                       { label: 'Airtel / MTN Mobile Money', value: 'MOBILE_MONEY' },
                     ]}
-                    onChange={(newVal) => setFieldValue('paymentType', newVal)}
+                    onChange={(newVal) => {
+                      setFieldValue('paymentType', newVal);
+                      if (newVal === 'BANK' || newVal === 'MOBILE_MONEY') {
+                        const def = paymentAccounts.find((a) => a.type === newVal && a.isDefault) || paymentAccounts.find((a) => a.type === newVal);
+                        setFieldValue('paymentAccountId', def ? def.id : '');
+                      } else {
+                        setFieldValue('paymentAccountId', '');
+                      }
+                    }}
                   />
                   <p className="mt-1 text-[10px] text-gray-500 leading-tight">
                     {values.paymentType === 'MOBILE_MONEY'
@@ -418,6 +433,19 @@ const ExpenseFormPageBase: React.FC = () => {
                         : 'Deducted from Cash at Store in Cash Book.'}
                   </p>
                 </div>
+
+                {(values.paymentType === 'BANK' || values.paymentType === 'MOBILE_MONEY') && (
+                  <div>
+                    <ReusableAutocomplete
+                      keyName="paymentAccountId"
+                      label={values.paymentType === 'MOBILE_MONEY' ? 'Mobile Money Account' : 'Bank Account'}
+                      placeholder={values.paymentType === 'MOBILE_MONEY' ? 'Select mobile money number...' : 'Select bank account...'}
+                      options={paymentAccounts.filter((a) => a.type === values.paymentType)}
+                      getOptionLabel={(opt: any) => `${opt.accountName} (${opt.accountNumber})`}
+                      compareKey="id"
+                    />
+                  </div>
+                )}
 
                 {/* Date */}
                 <TextFieldComponent

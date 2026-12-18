@@ -179,6 +179,7 @@ const navItems: NavItem[] = [
       { name: 'Company', href: '/master/companies', icon: Building2, moduleName: ModuleName.MASTER_DATA, requiredPermission: Permission.LIST },
       { name: 'Item Master', href: '/master/skus', icon: Tags, moduleName: ModuleName.INVENTORY_PRODUCTS, requiredPermission: Permission.LIST },
       { name: 'Expense Master', href: '/master/expense-types', icon: Wallet, moduleName: ModuleName.EXPENSES, requiredPermission: Permission.LIST },
+      { name: 'Bank & Mobile Money', href: '/master/payment-accounts', icon: Wallet, moduleName: ModuleName.EXPENSES, requiredPermission: Permission.LIST },
     ]
   },
 ];
