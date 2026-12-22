@@ -186,7 +186,7 @@ export default function Login() {
                 required 
               />
               <div className="flex justify-end mt-2">
-                <a href="#" className="text-xs font-semibold text-primary-600 hover:text-primary-700">
+                <a href="/forgot-password" className="text-xs font-semibold text-primary-600 hover:text-primary-700">
                   Forgot password?
                 </a>
               </div>

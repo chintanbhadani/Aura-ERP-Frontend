@@ -99,7 +99,7 @@ export const UserFormPageBase: React.FC = () => {
     email: '',
     contactNumber: '',
     password: '',
-    role: 'Admin',
+    role: '',
     status: 'Active',
     isBlock: false,
     imageUrl: '',
@@ -162,7 +162,7 @@ export const UserFormPageBase: React.FC = () => {
       .required('User Name is required')
       .min(3, 'Username must be at least 3 characters'),
     fullName: Yup.string().trim().nullable(),
-    email: Yup.string().email('Invalid email address').nullable(),
+    email: Yup.string().trim().email('Invalid email address').required('Email Address is required'),
     contactNumber: Yup.string().nullable(),
     role: Yup.string().required('Role is required'),
     password: Yup.string().when([], {
@@ -521,7 +521,7 @@ export const UserFormPageBase: React.FC = () => {
                             <TextFieldComponent
                               name="email"
                               type="email"
-                              label="Email Address"
+                              label="Email Address *"
                               placeholder="e.g. admin@auraerp.com"
                             />
                           </div>

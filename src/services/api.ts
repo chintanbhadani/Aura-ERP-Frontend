@@ -1900,3 +1900,14 @@ export const updatePaymentAccount = async (id: string, data: Partial<PaymentAcco
 export const deletePaymentAccount = async (id: string): Promise<void> => {
   await dataService.delete(`/payment-accounts/${id}`);
 };
+
+
+export const forgotPassword = async (identifier: string): Promise<{ message: string }> => {
+  const res = await dataService.post('/auth/forgot-password', { identifier });
+  return res.data;
+};
+
+export const resetPassword = async (token: string, newPassword: string): Promise<{ message: string }> => {
+  const res = await dataService.post('/auth/reset-password', { token, newPassword });
+  return res.data;
+};

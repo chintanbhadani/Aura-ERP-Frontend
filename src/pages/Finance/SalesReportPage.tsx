@@ -87,6 +87,7 @@ const SalesReportPageBase: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [showExportMenu, setShowExportMenu] = useState(false);
   const [selectedClient, setSelectedClient] = useState('ALL');
   const [selectedSupplier, setSelectedSupplier] = useState('ALL');
   const [sortField, setSortField] = useState<'date' | 'totalSales' | 'grossProfit' | 'marginPct'>('date');
@@ -273,6 +274,8 @@ const SalesReportPageBase: React.FC = () => {
     const headers = [
       'Date',
       'Sales Invoice #',
+      'Company',
+      'Payment Method',
       'Client Name',
       'Client Contact',
       'Item Code',
@@ -292,6 +295,8 @@ const SalesReportPageBase: React.FC = () => {
     const csvRows = filteredAndSortedRows.map(r => [
       new Date(r.date).toLocaleDateString(),
       `"${r.invoiceNumber}"`,
+      `"${r.companyName || ''}"`,
+      `"${r.paymentType || ''}"`,
       `"${r.clientName || ''}"`,
       `"${r.clientContact || ''}"`,
       `"${r.itemCode || ''}"`,
@@ -308,19 +313,91 @@ const SalesReportPageBase: React.FC = () => {
       r.marginPct.toFixed(2) + '%'
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...csvRows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvString = [headers.join(','), ...csvRows.map(e => e.join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csvString], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', url);
     link.setAttribute('download', `Sales_Report_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    successToast('Sales report exported to CSV');
+    URL.revokeObjectURL(url);
+    successToast('Sales report exported to Excel (.csv)');
   };
 
   const handlePrint = () => {
-    window.print();
+    const printWin = window.open('', '_blank', 'width=1100,height=800');
+    if (!printWin) {
+      window.print();
+      return;
+    }
+
+    const periodText = startDate || endDate ? `${startDate || 'Start'} to ${endDate || 'Present'}` : 'All Time';
+    const curr = symbol || 'USh';
+    const rowsHtml = filteredAndSortedRows
+      .map(
+        (r, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${new Date(r.date).toLocaleDateString()}</td>
+          <td>${r.invoiceNumber || ''}</td>
+          <td>${r.companyName || ''}</td>
+          <td>${r.clientName || ''}</td>
+          <td>${r.itemName || ''}</td>
+          <td>${r.paymentType || ''}</td>
+          <td style="text-align:right">${r.quantity} ${r.uom || ''}</td>
+          <td style="text-align:right">${curr} ${Number(r.totalCost || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align:right">${curr} ${Number(r.totalSales || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align:right">${curr} ${Number(r.grossProfit || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align:right">${Number(r.marginPct || 0).toFixed(1)}%</td>
+        </tr>`
+      )
+      .join('');
+
+    printWin.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Sales & Profit Report - Aura ERP</title>
+          <style>
+            body { font-family: Arial, sans-serif; color: #111827; padding: 24px; font-size: 11px; }
+            h1 { margin: 0 0 4px; font-size: 18px; }
+            .meta { color: #6b7280; margin-bottom: 16px; font-size: 11px; }
+            .summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
+            .card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; background: #f9fafb; }
+            .card-label { font-size: 10px; color: #6b7280; text-transform: uppercase; }
+            .card-val { font-size: 14px; font-weight: bold; margin-top: 4px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+            th, td { border: 1px solid #e5e7eb; padding: 6px 8px; text-align: left; }
+            th { background: #f3f4f6; font-size: 10px; text-transform: uppercase; }
+            @media print { body { padding: 0; } }
+          </style>
+        </head>
+        <body>
+          <h1>Aura ERP — Sales &amp; Profit Report</h1>
+          <div class="meta">Period: <strong>${periodText}</strong> &nbsp;|&nbsp; Generated: ${new Date().toLocaleString()}</div>
+          <div class="summary">
+            <div class="card"><div class="card-label">Total Sales Revenue</div><div class="card-val">${curr} ${Number(filteredSummary.totalRevenue || 0).toLocaleString()}</div></div>
+            <div class="card"><div class="card-label">Total Purchase Cost</div><div class="card-val">${curr} ${Number(filteredSummary.totalCost || 0).toLocaleString()}</div></div>
+            <div class="card"><div class="card-label">Gross Profit</div><div class="card-val">${curr} ${Number(filteredSummary.totalProfit || 0).toLocaleString()}</div></div>
+            <div class="card"><div class="card-label">Total Expenses</div><div class="card-val">${curr} ${Number(totalExpenses || 0).toLocaleString()}</div></div>
+            <div class="card"><div class="card-label">Net Profit</div><div class="card-val">${curr} ${Number((filteredSummary.totalProfit || 0) - (totalExpenses || 0)).toLocaleString()}</div></div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Date</th><th>Invoice #</th><th>Company</th><th>Client</th><th>Item</th><th>Payment</th>
+                <th style="text-align:right">Qty</th><th style="text-align:right">Total Cost</th><th style="text-align:right">Total Sales</th><th style="text-align:right">Profit</th><th style="text-align:right">Margin</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          <script>window.onload = function() { window.print(); };</script>
+        </body>
+      </html>
+    `);
+    printWin.document.close();
   };
 
   const currentDate = new Date().toLocaleDateString('en-US', {
@@ -347,10 +424,31 @@ const SalesReportPageBase: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="text-xs font-medium text-gray-500 bg-white border border-gray-200/70 px-3 py-1.5 rounded-full shadow-2xs flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-gray-400" />
-              {currentDate}
-            </span>
+            {/* Date Range Selection */}
+            <div className="inline-flex items-center gap-1.5 bg-white border border-gray-200 rounded-full px-3 py-1 shadow-2xs">
+              <Calendar className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  setTimePreset('custom');
+                }}
+                className="text-xs font-medium text-gray-700 bg-transparent outline-none cursor-pointer"
+                title="From Date"
+              />
+              <span className="text-[11px] text-gray-400">to</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => {
+                  setEndDate(e.target.value);
+                  setTimePreset('custom');
+                }}
+                className="text-xs font-medium text-gray-700 bg-transparent outline-none cursor-pointer"
+                title="To Date"
+              />
+            </div>
 
             <button
               onClick={loadReport}
@@ -362,37 +460,46 @@ const SalesReportPageBase: React.FC = () => {
               <span>Refresh</span>
             </button>
 
-            <button
-              onClick={handleExportCSV}
-              className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Export CSV</span>
-            </button>
-
-            <button
-              onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 bg-white border border-gray-200 hover:border-gray-300 text-gray-700 px-3.5 py-1.5 rounded-full text-xs font-semibold shadow-2xs transition-all cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5 text-gray-500" />
-              <span>Print Report</span>
-            </button>
-
-            <button
-              onClick={() => navigate('/invoices/purchase/new')}
-              className="inline-flex items-center gap-1.5 bg-white border border-gray-200 hover:border-gray-300 text-gray-700 px-3.5 py-1.5 rounded-full text-xs font-semibold shadow-2xs transition-all cursor-pointer"
-            >
-              <Truck className="w-3.5 h-3.5 text-gray-500" />
-              <span>Purchase PO</span>
-            </button>
-
-            <button
-              onClick={() => navigate('/invoices/sales/new')}
-              className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white px-3.5 py-1.5 rounded-full text-xs font-semibold shadow-sm shadow-emerald-600/30 transition-all cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>New Invoice</span>
-            </button>
+            {/* Export Dropdown (Excel / PDF) */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowExportMenu((v) => !v)}
+                className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-full text-xs font-semibold shadow-sm transition-all cursor-pointer"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Export</span>
+              </button>
+              {showExportMenu && (
+                <div
+                  onMouseLeave={() => setShowExportMenu(false)}
+                  className="absolute right-0 mt-1.5 w-44 bg-white border border-gray-200 rounded-xl shadow-lg py-1 z-30"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowExportMenu(false);
+                      handleExportCSV();
+                    }}
+                    className="w-full flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-emerald-50 hover:text-emerald-800 cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Export Excel (.csv)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowExportMenu(false);
+                      handlePrint();
+                    }}
+                    className="w-full flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-emerald-50 hover:text-emerald-800 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-gray-500" />
+                    <span>Export PDF</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -524,31 +631,6 @@ const SalesReportPageBase: React.FC = () => {
                   ×
                 </button>
               )}
-            </div>
-
-            {/* Custom From / To Date */}
-            <div className="lg:col-span-3 flex items-center gap-2">
-              <input
-                type="date"
-                value={startDate}
-                onChange={e => {
-                  setStartDate(e.target.value);
-                  setTimePreset('');
-                }}
-                className="w-full text-xs px-2.5 py-1.5 border border-gray-200 rounded-xl focus:ring-1 focus:ring-emerald-500 outline-none bg-gray-50"
-                title="From Date"
-              />
-              <span className="text-gray-400 text-xs font-semibold">to</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={e => {
-                  setEndDate(e.target.value);
-                  setTimePreset('');
-                }}
-                className="w-full text-xs px-2.5 py-1.5 border border-gray-200 rounded-xl focus:ring-1 focus:ring-emerald-500 outline-none bg-gray-50"
-                title="To Date"
-              />
             </div>
 
             {/* Company Filter */}

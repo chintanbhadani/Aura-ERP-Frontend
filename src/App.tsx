@@ -40,6 +40,8 @@ import { ExpenseMasterList } from './pages/Master/ExpenseMasterList';
 import { ExpenseMasterFormPage } from './pages/Master/ExpenseMasterFormPage';
 import { PaymentAccountListPage } from './pages/Master/PaymentAccountListPage';
 import { PaymentAccountFormPage } from './pages/Master/PaymentAccountFormPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { UserManagementList } from './pages/Master/UserManagementList';
 import { UserFormPage } from './pages/Master/UserFormPage';
 import { RoleManagementList } from './pages/UserManagement/RoleManagementList';
@@ -77,6 +79,8 @@ function App() {
         <Routes>
           {/* Auth Routes */}
         <Route path="/login" element={<Login />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/signup" element={<Signup />} />
         
         {/* Protected App Routes */}
