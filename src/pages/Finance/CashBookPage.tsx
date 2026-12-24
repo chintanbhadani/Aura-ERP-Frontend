@@ -707,16 +707,26 @@ const CashBookPageBase: React.FC = () => {
       {/* BALANCE SHEET KPI CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {/* 1. Cash at Store */}
-        <StatSparkCard
-          loading={loading}
-          title="Cash at Store"
-          value={summary?.currentStoreCash || 0}
-          prefix={symbol ? `${symbol} ` : 'USh '}
-          decimals={0}
-          subtitle="Physical counter cash vault"
-          sparklineData={sparklines.storeCash}
-          icon={Wallet}
-        />
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => navigate('/finance/account-history?type=CASH&accountId=store')}
+            title="Cash at Store History"
+            className="absolute top-3 right-3 z-10 p-1.5 rounded-lg text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+          >
+            <Layers className="w-4 h-4" />
+          </button>
+          <StatSparkCard
+            loading={loading}
+            title="Cash at Store"
+            value={summary?.currentStoreCash || 0}
+            prefix={symbol ? `${symbol} ` : 'USh '}
+            decimals={0}
+            subtitle="Physical counter cash vault"
+            sparklineData={sparklines.storeCash}
+            icon={Wallet}
+          />
+        </div>
 
         {/* 2. Bank Balance */}
         <div className="relative">
@@ -2317,13 +2327,25 @@ const CashBookPageBase: React.FC = () => {
                         {acc.accountNumber}{acc.provider ? ` • ${acc.provider}` : ''}
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="text-sm font-bold font-mono text-emerald-700">
-                        {symbol || 'USh'} {Number(acc.currentBalance || 0).toLocaleString()}
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <div className="text-sm font-bold font-mono text-emerald-700">
+                          {symbol || 'USh'} {Number(acc.currentBalance || 0).toLocaleString()}
+                        </div>
+                        <div className="text-[11px] text-gray-400">
+                          Opening: {symbol || 'USh'} {Number(acc.openingBalance || 0).toLocaleString()}
+                        </div>
                       </div>
-                      <div className="text-[11px] text-gray-400">
-                        Opening: {symbol || 'USh'} {Number(acc.openingBalance || 0).toLocaleString()}
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountModalType(null);
+                          navigate(`/finance/account-history?type=${accountModalType}&accountId=${acc.id}`);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 text-xs font-semibold text-gray-700 cursor-pointer"
+                      >
+                        History
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -2334,8 +2356,20 @@ const CashBookPageBase: React.FC = () => {
                     <div className="text-sm font-bold text-amber-900">Legacy / Unassigned</div>
                     <div className="text-xs text-amber-700">Entries recorded before account selection</div>
                   </div>
-                  <div className="text-sm font-bold font-mono text-amber-900">
-                    {symbol || 'USh'} {Number(accountBalances?.legacy?.[accountModalType] || 0).toLocaleString()}
+                  <div className="flex items-center gap-3">
+                    <div className="text-sm font-bold font-mono text-amber-900">
+                      {symbol || 'USh'} {Number(accountBalances?.legacy?.[accountModalType] || 0).toLocaleString()}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountModalType(null);
+                        navigate(`/finance/account-history?type=${accountModalType}&accountId=legacy`);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-xs font-semibold text-amber-900 cursor-pointer"
+                    >
+                      History
+                    </button>
                   </div>
                 </div>
               )}

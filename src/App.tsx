@@ -40,6 +40,7 @@ import { ExpenseMasterList } from './pages/Master/ExpenseMasterList';
 import { ExpenseMasterFormPage } from './pages/Master/ExpenseMasterFormPage';
 import { PaymentAccountListPage } from './pages/Master/PaymentAccountListPage';
 import { PaymentAccountFormPage } from './pages/Master/PaymentAccountFormPage';
+import { PaymentAccountHistoryPage } from './pages/Finance/PaymentAccountHistoryPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { UserManagementList } from './pages/Master/UserManagementList';
@@ -193,6 +194,7 @@ function App() {
         <Route path="/master/payment-accounts" element={<PaymentAccountListPage />} />
         <Route path="/master/payment-accounts/new" element={<PaymentAccountFormPage />} />
         <Route path="/master/payment-accounts/:id" element={<PaymentAccountFormPage />} />
+        <Route path="/finance/account-history" element={<PaymentAccountHistoryPage />} />
         
         {/* User & Role Management Routes */}
         <Route path="/users" element={<UserManagementList />} />

@@ -1911,3 +1911,35 @@ export const resetPassword = async (token: string, newPassword: string): Promise
   const res = await dataService.post('/auth/reset-password', { token, newPassword });
   return res.data;
 };
+
+
+export interface PaymentAccountDayTransaction {
+  id: string;
+  kind: 'SALE' | 'PURCHASE' | 'EXPENSE' | 'PAYMENT_IN' | 'PAYMENT_OUT';
+  reference: string;
+  party?: string;
+  amount: number;
+  direction: 'IN' | 'OUT';
+}
+
+export interface PaymentAccountDayHistory {
+  date: string;
+  openingBalance: number;
+  inflows: number;
+  outflows: number;
+  closingBalance: number;
+  transactionCount: number;
+  transactions?: PaymentAccountDayTransaction[];
+}
+
+export const fetchPaymentAccountHistory = async (params: {
+  type: 'CASH' | 'BANK' | 'MOBILE_MONEY';
+  accountId: string;
+}): Promise<{
+  account: Partial<PaymentAccount> & { id: string; accountName: string; accountNumber: string; openingBalance: number };
+  currentBalance: number;
+  days: PaymentAccountDayHistory[];
+}> => {
+  const res = await dataService.get('/payment-accounts/history', { params });
+  return res.data;
+};
