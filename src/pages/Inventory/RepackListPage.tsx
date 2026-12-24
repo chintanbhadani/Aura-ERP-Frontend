@@ -17,6 +17,7 @@ import {
   Scale
 } from 'lucide-react';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
+import { CustomTable, type ColumnDef } from '../../components/CustomTable';
 import { 
   fetchRepacks, 
   deleteRepack, 
@@ -167,119 +168,118 @@ function RepackListPageBase() {
         </div>
 
         {/* Repack Entries Table */}
-        <div className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-gray-50/80 text-gray-500 uppercase tracking-wider font-bold border-b border-gray-100">
-                <tr>
-                  <th className="py-3.5 px-4">Repack ID</th>
-                  <th className="py-3.5 px-4">Date</th>
-                  <th className="py-3.5 px-4">Source (Bulk Consumed)</th>
-                  <th className="py-3.5 px-4 text-center"></th>
-                  <th className="py-3.5 px-4">Target (Packs Produced)</th>
-                  <th className="py-3.5 px-4">Unit Cost</th>
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 text-gray-800">
-                {filteredRepacks.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-12 text-center text-gray-400">
-                      <Boxes className="w-10 h-10 mx-auto text-gray-300 mb-2" />
-                      <p className="font-bold text-gray-600">No repack records found</p>
-                      <p className="text-xs text-gray-400 mt-1">
-                        Click "Create Repack" above to convert bulk raw material or PO lots into retail packs.
-                      </p>
-                    </td>
-                  </tr>
+        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-2xs">
+          <CustomTable
+          loading={loading}
+          data={filteredRepacks}
+          onRowClick={(r: any) => navigate(`/repack/${r.id}`)}
+          columns={[
+            {
+              key: 'repackNumber',
+              title: 'Repack ID',
+              render: (_v, r: any) => (
+                <span className="font-mono font-bold text-emerald-700">{r.repackNumber || r.id?.slice(0, 8)}</span>
+              ),
+            },
+            {
+              key: 'date',
+              title: 'Date',
+              render: (_v, r: any) => (
+                <span className="text-gray-600 font-medium">{r.date ? new Date(r.date).toLocaleDateString() : '-'}</span>
+              ),
+            },
+            {
+              key: 'sourceProduct',
+              title: 'Source (Bulk Consumed)',
+              render: (_v, r: any) => {
+                const src = r.sourceProduct;
+                const srcUnit = src?.unit?.name || 'Units';
+                return (
+                  <div className="space-y-0.5">
+                    <div className="font-bold text-gray-900">{src?.name || 'Unknown Bulk Item'}</div>
+                    <div className="text-[11px] text-gray-400 font-mono">{src?.sku}</div>
+                    <div className="flex items-center gap-1.5 pt-0.5">
+                      <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-bold text-[10px]">
+                        - {Number(r.sourceQuantity)} {srcUnit}
+                      </span>
+                      {r.purchaseInvoiceNo && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold text-[10px]">
+                          PO: {r.purchaseInvoiceNo}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              },
+            },
+            {
+              key: 'targetProduct',
+              title: 'Target (Packs Produced)',
+              render: (_v, r: any) => {
+                const tgt = r.targetProduct;
+                const tgtUnit = tgt?.unit?.name || 'Packs';
+                return (
+                  <div className="space-y-0.5">
+                    <div className="font-bold text-gray-900">{tgt?.name || 'Unknown Packed Item'}</div>
+                    <div className="text-[11px] text-gray-400 font-mono">{tgt?.sku}</div>
+                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-bold text-[10px]">
+                      + {Number(r.targetQuantity)} {tgtUnit}
+                    </span>
+                  </div>
+                );
+              },
+            },
+            {
+              key: 'calculatedCost',
+              title: 'Unit Cost',
+              render: (_v, r: any) => (
+                <span className="font-mono font-bold text-gray-900">{format(Number(r.calculatedCost || 0))}</span>
+              ),
+            },
+            {
+              key: 'status',
+              title: 'Status',
+              render: (_v, r: any) => {
+                const isDraft = r.status === 'Draft';
+                const isCancelled = r.status === 'Cancelled';
+                return isDraft ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    Draft
+                  </span>
+                ) : isCancelled ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                    Cancelled
+                  </span>
                 ) : (
-                  filteredRepacks.map((r) => {
-                    const src = r.sourceProduct;
-                    const tgt = r.targetProduct;
-                    const srcUnit = src?.unit?.name || 'Units';
-                    const tgtUnit = tgt?.unit?.name || 'Packs';
-
-                    const isDraft = r.status === 'Draft';
-                    const isCancelled = r.status === 'Cancelled';
-                    const isSubmitted = !isDraft && !isCancelled;
-
-                    return (
-                      <tr 
-                        key={r.id} 
-                        onClick={() => navigate(`/repack/${r.id}`)}
-                        className="hover:bg-emerald-50/40 hover:shadow-2xs transition-colors cursor-pointer group"
-                      >
-                        <td className="py-3.5 px-4 font-mono font-bold text-emerald-700">
-                          <span className="group-hover:underline flex items-center gap-1.5">
-                            {r.repackNumber}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4 text-gray-600 font-medium">
-                          {r.date ? new Date(r.date).toLocaleDateString() : '-'}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <div className="font-bold text-gray-900 group-hover:text-emerald-950">{src?.name || 'Unknown Bulk Item'}</div>
-                          <div className="text-[11px] text-gray-400 font-mono">{src?.sku}</div>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-bold text-[10px]">
-                              - {Number(r.sourceQuantity)} {srcUnit}
-                            </span>
-                            {r.purchaseInvoiceNo && (
-                              <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold text-[10px]">
-                                PO: {r.purchaseInvoiceNo}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4 text-center text-gray-400">
-                          <ArrowRight className="w-4 h-4 mx-auto text-emerald-600" />
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <div className="font-bold text-gray-900 group-hover:text-emerald-950">{tgt?.name || 'Unknown Packed Item'}</div>
-                          <div className="text-[11px] text-gray-400 font-mono">{tgt?.sku}</div>
-                          <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-bold text-[10px]">
-                            + {Number(r.targetQuantity)} {tgtUnit}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4 font-mono font-bold text-gray-900">
-                          {format(Number(r.calculatedCost || 0))}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          {isDraft ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                              Draft
-                            </span>
-                          ) : isCancelled ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
-                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                              Cancelled
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                              Submitted
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/repack/${r.id}`)}
-                            className="p-1.5 text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors inline-block cursor-pointer"
-                            title="View / Edit Repack"
-                          >
-                            <FileText className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                    Submitted
+                  </span>
+                );
+              },
+            },
+            {
+              key: 'actions',
+              title: 'Actions',
+              align: 'right',
+              render: (_v, r: any) => (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/repack/${r.id}`);
+                  }}
+                  className="p-1.5 text-gray-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors inline-block cursor-pointer"
+                  title="View / Edit Repack"
+                >
+                  <FileText className="w-4 h-4" />
+                </button>
+              ),
+            },
+          ] as ColumnDef<RepackEntryData>[]}
+        />
         </div>
 
         {/* DELETE / REVERT CONFIRMATION MODAL */}
